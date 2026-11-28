@@ -901,7 +901,7 @@ function renderClientCards(data) {
         <div class="progress-fill" style="width:${pct}%;background:${pctColor}"></div>
       </div>
       <div style="font-size:11px;color:var(--fg3);margin-bottom:10px">${pct}% do contrato mensal postado</div>
-      ${c.issues.length ? `<div class="issues-list">${c.issues.slice(0,2).map(i=>`<div class="issue-item"><span class="issue-icon">⚠️</span><span>${i}</span></div>`).join('')}</div>` : ''}
+      ${c.issues.length ? '<div class="issues-list">' + c.issues.slice(0,2).map(function(i){return '<div class="issue-item"><span class="issue-icon">⚠️</span><span>'+i+'</span></div>';}).join('') + '</div>' : ''}
     </div>`;
   }).join('');
 }
@@ -991,7 +991,7 @@ function renderClientDetail(data) {
       ${c.issues.length ? `
         <div style="margin-top:12px">
           <div style="font-size:11px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Pendências / Alertas</div>
-          <div class="issues-list">${c.issues.map(i=>`<div class="issue-item"><span class="issue-icon">⚠️</span><span>${i}</span></div>`).join('')}</div>
+          <div class="issues-list">${c.issues.map(function(i){return '<div class="issue-item"><span class="issue-icon">⚠️</span><span>'+i+'</span></div>';}).join('')}</div>
         </div>
       ` : ''}
 
@@ -1069,9 +1069,9 @@ function renderWeek(data) {
     const dayPosts = posts[k] || [];
     return `
     <div class="day-col">
-      <div class="day-label ${isToday?'today'}">${DOW[i]} ${d.getDate()}/${d.getMonth()+1}${isToday?' ★':''}</div>
+      <div class="day-label ${isToday?"today":""}">${DOW[i]} ${d.getDate()}/${d.getMonth()+1}${isToday?" ★":""}</div>
       <div class="day-posts">
-        ${dayPosts.map(p => `<div class="day-post ${p.type}" title="${p.client}">${p.label}</div>`).join('')}
+        ${dayPosts.map(function(p){return '<div class="day-post '+p.type+'" title="'+p.client+'">'+p.label+'</div>';}).join('')}
         ${dayPosts.length === 0 ? '<div style="font-size:11px;color:var(--fg3);text-align:center;padding:4px 0">—</div>' : ''}
       </div>
     </div>`;
