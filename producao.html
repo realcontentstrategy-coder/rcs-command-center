@@ -810,12 +810,14 @@ function renderAlerts(data) {
     const clients = data.clients;
 
     // Check clients with zero posts
-    clients.filter(c => c.hasData && c.metrics && c.metrics.postado === 0 && CLIENT_META[c.name] && CLIENT_META[c.name].contrato > 0)
+    clients.filter(c => c.hasData && c.metrics && (c.metrics.thisMonth||{}).postado === 0 && CLIENT_META[c.name] && CLIENT_META[c.name].contrato > 0)
       .forEach(c => alerts.push({ cls:'red', text: `${c.name}: nenhuma postagem registrada no mês` }));
 
     // Check clients with large edit queues
-    clients.filter(c => c.hasData && c.metrics && (c.metrics.em_edicao + (c.metrics.roteiro||0)) > 5)
-      .forEach(c => alerts.push({ cls:'yellow', text: `${c.name}: ${c.metrics.em_edicao + (c.metrics.roteiro||0)} vídeos em edição/roteiro` }));
+    clients.filter(c => c.hasData && c.metrics && ((c.metrics.em_edicao||0) + (c.metrics.filmado||0)) > 5)
+      .forEach(c => alerts.push({ cls:'yellow', text: `${c.name}: ${(c.metrics.em_edicao||0) + (c.metrics.filmado||0)} vídeos na fila de edição` }));
+    clients.filter(c => c.hasData && c.metrics && (c.metrics.revisao_interna||0) > 0)
+      .forEach(c => alerts.push({ cls:'yellow', text: `${c.name}: ${c.metrics.revisao_interna} aguardando revisão interna da RCS` }));
 
     // Check clients with errors
     clients.filter(c => c.error)
@@ -837,7 +839,7 @@ function renderKPIs(data) {
   const row = document.getElementById('kpiRow');
 
   // Aggregate metrics from API response
-  let totalPostado = 0, totalEmEdicao = 0, totalAguardAprov = 0, totalProntos = 0;
+  let totalPostado = 0, totalEmEdicao = 0, totalAguardAprov = 0, totalProntos = 0, totalRevisao = 0, totalProntoPostar = 0;
   let clientesComDados = 0;
 
   if (data && data.clients) {
@@ -845,9 +847,11 @@ function renderKPIs(data) {
       if (!c.hasData) return;
       clientesComDados++;
       const m = c.metrics || {};
-      totalPostado   += (m.postado   || 0);
-      totalEmEdicao  += (m.em_edicao || 0) + (m.roteiro || 0) + (m.filmado || 0);
-      totalAguardAprov += (m.aprovado || 0);
+      totalPostado   += ((m.thisMonth || {}).postado || 0);
+      totalEmEdicao  += (m.em_edicao || 0) + (m.filmado || 0);
+      totalRevisao   += (m.revisao_interna || 0);
+      totalAguardAprov += (m.aguardando_cliente || 0);
+      totalProntoPostar += (m.aprovado || 0) + (m.agendado || 0);
       totalProntos   += (m.a_gravar  || 0);
     });
   }
@@ -855,10 +859,11 @@ function renderKPIs(data) {
   const kpis = [
     { label: 'Clientes Ativos', val: data ? (data.clients || []).filter(c=>c.hasData).length : '—', sub: 'planilhas lidas', cls: '' },
     { label: 'Postados (mês)', val: data ? totalPostado : '—', sub: 'nas planilhas', cls: 'green' },
-    { label: 'Em Edição', val: data ? totalEmEdicao : '—', sub: 'aguardando editor', cls: 'yellow' },
-    { label: 'Aguard. Aprovação', val: data ? totalAguardAprov : '—', sub: 'cliente ou gestora', cls: 'orange' },
     { label: 'A Gravar', val: data ? totalProntos : '—', sub: 'roteiro aprovado', cls: 'blue' },
-    { label: 'Fonte', val: data ? '📊' : '⏳', sub: data ? 'Planilhas Google' : 'Carregando…', cls: '' },
+    { label: 'Em Edição', val: data ? totalEmEdicao : '—', sub: 'gravados + editando', cls: 'yellow' },
+    { label: 'Revisão Interna', val: data ? totalRevisao : '—', sub: 'aguardando a RCS', cls: 'orange' },
+    { label: 'Aguard. Cliente', val: data ? totalAguardAprov : '—', sub: 'aprovado pela RCS', cls: 'orange' },
+    { label: 'Prontos p/ Postar', val: data ? totalProntoPostar : '—', sub: 'aprovado pelo cliente / agendado', cls: 'green' },
   ];
 
   row.innerHTML = kpis.map(k => `
@@ -905,14 +910,14 @@ function renderClientCards(data) {
         </div>
         <div class="metric-box">
           <div class="val" style="color:var(--orange)">${c.pendApproval}</div>
-          <div class="lbl">Rev. pend.</div>
+          <div class="lbl">Aguard. cliente</div>
         </div>
       </div>
       <div class="progress-bar">
         <div class="progress-fill" style="width:${pct}%;background:${pctColor}"></div>
       </div>
       <div style="font-size:11px;color:var(--fg3);margin-bottom:10px">${pct}% do contrato mensal postado</div>
-      ${c.issues.length ? '<div class="issues-list">' + c.issues.slice(0,2).map(function(i){return '<div class="issue-item"><span class="issue-icon">⚠️</span><span>'+i+'</span></div>';}).join('') + '</div>' : ''}
+      ${c.issues.length ? '<div class="issues-list">' + c.issues.slice(0,4).map(function(i){return '<div class="issue-item"><span class="issue-icon">⚠️</span><span>'+i+'</span></div>';}).join('') + '</div>' : ''}
     </div>`;
   }).join('');
 }
@@ -932,9 +937,11 @@ function buildClientStats(data) {
     const m = apiClient ? (apiClient.metrics || {}) : {};
     const hasData = apiClient && apiClient.hasData;
 
-    const posted      = hasData ? (m.postado   || 0) : null;
-    const pendEdit    = hasData ? ((m.em_edicao || 0) + (m.roteiro || 0) + (m.filmado || 0)) : null;
-    const pendApproval = hasData ? (m.aprovado  || 0) : null;
+    const posted      = hasData ? ((m.thisMonth || {}).postado || 0) : null;
+    const pendEdit    = hasData ? ((m.em_edicao || 0) + (m.filmado || 0)) : null;
+    const pendApproval = hasData ? (m.aguardando_cliente || 0) : null;
+    const pendRevisao = hasData ? (m.revisao_interna || 0) : 0;
+    const prontos     = hasData ? ((m.aprovado || 0) + (m.agendado || 0)) : 0;
     const totalVids   = hasData ? (m.total      || 0) : null;
 
     // Determine status from real data
@@ -950,8 +957,10 @@ function buildClientStats(data) {
       else if (pct >= 40) status = 'warn';
       else status = 'crit';
 
-      if (pendEdit > 5) issues.push(`${pendEdit} vídeo(s) em edição/roteiro`);
-      if (pendApproval > 3) issues.push(`${pendApproval} aguardando aprovação`);
+      if (pendRevisao > 0) issues.push(`${pendRevisao} aguardando revisão interna da RCS`);
+      if (pendApproval > 0) issues.push(`${pendApproval} aguardando aprovação do cliente`);
+      if (pendEdit > 5) issues.push(`${pendEdit} vídeo(s) na fila de edição`);
+      if (prontos > 0) issues.push(`${prontos} aprovado(s) pelo cliente, prontos p/ postar`);
       if (posted === 0 && meta.contrato > 0) issues.push('Nenhuma postagem registrada no mês');
     }
 
