@@ -424,19 +424,13 @@ body { padding-left: max(0px, env(safe-area-inset-left,0px)); padding-right: max
 <!-- ======== OVERVIEW ======== -->
 <div id="panel-overview" class="panel active">
 
-  <div class="alert-strip" id="alertStrip">
-    <div class="loading"><div class="spinner"></div> Carregando...</div>
-  </div>
+  <div class="alert-strip" id="alertStrip"></div>
 
-  <div class="kpi-row" id="kpiRow">
-    <!-- filled by JS -->
-  </div>
+  <div class="kpi-row" id="kpiRow"></div>
 
   <div class="sec-header"><span class="sec-title">Status por Cliente</span><div class="sec-line"></div></div>
 
-  <div class="grid3" id="clientCards">
-    <div class="loading"><div class="spinner"></div></div>
-  </div>
+  <div class="grid3" id="clientCards"></div>
 
 </div><!-- /overview -->
 
@@ -1166,9 +1160,13 @@ function closeModal(e) {
 }
 
 // ── INIT ──
-// Render static data immediately on page load, then try to sync sheets
-renderAll(null);
-loadData();
+try {
+  renderAll(null);
+} catch(e) {
+  document.getElementById('clientCards').innerHTML = '<div style="color:var(--red);padding:20px">Erro ao renderizar: ' + e.message + '</div>';
+  console.error('renderAll error:', e);
+}
+setTimeout(loadData, 0);
 </script>
 </body>
 </html>
