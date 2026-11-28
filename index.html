@@ -1,0 +1,1016 @@
+<title>RCS Command Center</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
+
+<style>
+/* ── Design tokens ─────────────────────────────────────────── */
+:root {
+  /* Layout: sticky command bar + scrollable sections below */
+  --bg:        #0d1117;
+  --bg2:       #161b22;
+  --bg3:       #1c2230;
+  --border:    #21293a;
+  --fg:        #e6edf3;
+  --fg2:       #7d8590;
+  --fg3:       #3d4450;
+  --accent:    #58a6ff;
+  --red:       #f85149;
+  --orange:    #f0883e;
+  --yellow:    #d29922;
+  --green:     #2ea043;
+  --green2:    #3fb950;
+  --purple:    #bc8cff;
+  --teal:      #39d353;
+  --radius:    8px;
+  --radius-lg: 12px;
+  font-family: 'Inter', system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg:        #f6f8fa;
+    --bg2:       #ffffff;
+    --bg3:       #f0f2f5;
+    --border:    #d0d7de;
+    --fg:        #1f2328;
+    --fg2:       #57606a;
+    --fg3:       #a8b1ba;
+    --accent:    #0969da;
+    --red:       #cf222e;
+    --orange:    #bc4c00;
+    --yellow:    #9a6700;
+    --green:     #1a7f37;
+    --green2:    #2da44e;
+    --purple:    #8250df;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f6f8fa; --bg2: #ffffff; --bg3: #f0f2f5; --border: #d0d7de;
+  --fg: #1f2328; --fg2: #57606a; --fg3: #a8b1ba; --accent: #0969da;
+  --red: #cf222e; --orange: #bc4c00; --yellow: #9a6700;
+  --green: #1a7f37; --green2: #2da44e; --purple: #8250df; color-scheme: light;
+}
+
+/* ── Reset ─────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--fg); min-height: 100vh;
+  font-size: 13px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+}
+button { cursor: pointer; font: inherit; border: none; background: none; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+input, select { font: inherit; }
+
+/* ── Command bar (sticky) ──────────────────────────────────── */
+.cmdbar {
+  position: sticky; top: 0; z-index: 200;
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  padding: 0 max(0px, calc(max(16px, env(safe-area-inset-left,0px)) - 16px));
+  margin-left: calc(-1 * max(16px, env(safe-area-inset-left,0px)));
+  margin-right: calc(-1 * max(16px, env(safe-area-inset-right,0px)));
+  padding-left: max(16px, env(safe-area-inset-left,0px));
+  padding-right: max(16px, env(safe-area-inset-right,0px));
+}
+.cmdbar-inner {
+  display: flex; align-items: center; gap: 12px;
+  height: 52px; max-width: 1400px; margin: 0 auto;
+}
+.brand {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 15px; font-weight: 700; color: var(--fg); white-space: nowrap;
+}
+.brand span { color: var(--accent); }
+.sep { width: 1px; height: 20px; background: var(--border); flex-shrink: 0; }
+.sync-status { font-size: 11px; color: var(--fg2); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fg3); flex-shrink: 0; }
+.sync-dot.ok   { background: var(--green2); }
+.sync-dot.err  { background: var(--red); }
+.sync-dot.spin {
+  background: var(--accent);
+  animation: pulse 1s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+.cmdbar-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.btn-sm {
+  padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;
+  background: var(--bg3); color: var(--fg2); border: 1px solid var(--border);
+  transition: .12s;
+}
+.btn-sm:hover { background: var(--border); color: var(--fg); }
+.btn-primary {
+  background: var(--accent); color: #fff; border: none;
+}
+.btn-primary:hover { opacity: .85; }
+
+/* Nav tabs */
+.nav-tabs { display: flex; gap: 2px; }
+.nav-tab {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 500;
+  color: var(--fg2); transition: .12s;
+}
+.nav-tab:hover { background: var(--bg3); color: var(--fg); }
+.nav-tab.active { background: var(--bg3); color: var(--fg); font-weight: 600; }
+
+/* ── Main layout ───────────────────────────────────────────── */
+.main { max-width: 1400px; margin: 0 auto; padding-block: 20px; }
+
+/* ── Alert strip ───────────────────────────────────────────── */
+.alert-strip { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
+.alert-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: var(--radius);
+  font-size: 12px; font-weight: 500; border: 1px solid;
+}
+.alert-item .a-icon { font-size: 14px; flex-shrink: 0; }
+.alert-item .a-label { font-weight: 700; margin-right: 4px; }
+.alert-crit { background: rgba(248,81,73,.1); border-color: rgba(248,81,73,.3); color: var(--red); }
+.alert-warn { background: rgba(240,136,62,.1); border-color: rgba(240,136,62,.3); color: var(--orange); }
+.alert-info { background: rgba(88,166,255,.1); border-color: rgba(88,166,255,.2); color: var(--accent); }
+
+/* ── KPI row ───────────────────────────────────────────────── */
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 10px; margin-bottom: 20px; }
+.kpi-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: 14px 16px;
+}
+.kpi-card .k-label { font-size: 11px; color: var(--fg2); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; margin-bottom: 6px; }
+.kpi-card .k-val { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.kpi-card .k-sub { font-size: 11px; color: var(--fg2); margin-top: 4px; }
+.kpi-crit .k-val { color: var(--red); }
+.kpi-warn .k-val { color: var(--orange); }
+.kpi-ok   .k-val { color: var(--green2); }
+.kpi-blue .k-val { color: var(--accent); }
+.kpi-purple .k-val { color: var(--purple); }
+
+/* ── Section headers ───────────────────────────────────────── */
+.section-head {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+}
+.section-head h2 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px; font-weight: 700; color: var(--fg);
+}
+.section-head .count {
+  background: var(--bg3); border: 1px solid var(--border);
+  color: var(--fg2); font-size: 11px; font-weight: 600;
+  padding: 1px 7px; border-radius: 999px;
+}
+.section { margin-bottom: 28px; }
+
+/* ── Priority queue ───────────────────────────────────────── */
+.queue-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+.filter-select {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--fg); padding: 5px 10px; font-size: 12px;
+}
+.filter-search {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--fg); padding: 5px 10px; font-size: 12px;
+  flex: 1; min-width: 140px;
+}
+.filter-search::placeholder { color: var(--fg3); }
+
+/* ── Table ─────────────────────────────────────────────────── */
+.tbl-wrap { overflow-x: auto; border-radius: var(--radius-lg); border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  background: var(--bg2); color: var(--fg2); font-size: 11px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; padding: 10px 12px;
+  text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border);
+  position: sticky; top: 52px; z-index: 10;
+}
+tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--bg2); }
+tbody td { padding: 9px 12px; vertical-align: middle; }
+
+/* Urgency row tints */
+tr.urg-overdue  { border-left: 3px solid var(--red); }
+tr.urg-crit     { border-left: 3px solid var(--orange); }
+tr.urg-soon     { border-left: 3px solid var(--yellow); }
+tr.urg-ok       { border-left: 3px solid transparent; }
+
+/* ── Badges ────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.b-red    { background: rgba(248,81,73,.15);  color: var(--red); }
+.b-orange { background: rgba(240,136,62,.15); color: var(--orange); }
+.b-yellow { background: rgba(210,153,34,.15); color: var(--yellow); }
+.b-green  { background: rgba(46,160,67,.15);  color: var(--green2); }
+.b-blue   { background: rgba(88,166,255,.15); color: var(--accent); }
+.b-purple { background: rgba(188,140,255,.15);color: var(--purple); }
+.b-gray   { background: var(--bg3);           color: var(--fg2); }
+
+/* ── Client pill ───────────────────────────────────────────── */
+.c-pill {
+  display: inline-block; padding: 2px 7px; border-radius: 5px;
+  font-size: 10px; font-weight: 700; letter-spacing: .04em; white-space: nowrap;
+}
+
+/* ── Progress bar ──────────────────────────────────────────── */
+.prog-bar { height: 4px; background: var(--bg3); border-radius: 2px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 2px; transition: width .4s; }
+
+/* ── Editor cards ──────────────────────────────────────────── */
+.editor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap: 10px; }
+.editor-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px;
+}
+.editor-card .e-name { font-weight: 700; font-size: 13px; margin-bottom: 10px; }
+.editor-stat-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.e-stat .e-num { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.e-stat .e-lbl { font-size: 10px; color: var(--fg2); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+
+/* ── Client cards ──────────────────────────────────────────── */
+.client-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 10px; }
+.client-card {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px;
+  cursor: pointer; transition: border-color .15s, background .12s;
+}
+.client-card:hover, .client-card.open { border-color: var(--accent); background: var(--bg3); }
+.cc-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cc-name { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 14px; }
+.cc-next { font-size: 10px; color: var(--fg2); margin-left: auto; white-space: nowrap; }
+.cc-stats { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.cc-stat { font-size: 11px; }
+.cc-stat b { font-weight: 700; }
+.cc-prog-label { font-size: 10px; color: var(--fg2); margin-bottom: 3px; }
+
+/* ── State boxes ───────────────────────────────────────────── */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 48px 20px; color: var(--fg2); text-align: center;
+}
+.empty-state .e-icon { font-size: 32px; }
+
+/* ── Setup modal ───────────────────────────────────────────── */
+.overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.7); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; z-index: 500;
+}
+.overlay[hidden] { display: none; }
+.modal {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: 28px; width: min(520px,90vw); display: flex; flex-direction: column; gap: 18px;
+}
+.modal h2 { font-family: 'Space Grotesk',sans-serif; font-size: 18px; font-weight: 700; }
+.modal p  { font-size: 12px; color: var(--fg2); line-height: 1.6; }
+.field label { display: block; font-size: 11px; color: var(--fg2); font-weight: 600; margin-bottom: 5px; letter-spacing: .05em; text-transform: uppercase; }
+.field input {
+  width: 100%; background: var(--bg3); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--fg); padding: 8px 12px; font-size: 13px;
+}
+.field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.step-hint {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px 14px; font-size: 11px; line-height: 1.8; color: var(--fg2);
+}
+.step-hint code { color: var(--accent); font-size: 11px; }
+
+/* ── Spinner ───────────────────────────────────────────────── */
+.spinner {
+  width: 24px; height: 24px; border: 3px solid var(--border);
+  border-top-color: var(--accent); border-radius: 50%;
+  animation: spin .6s linear infinite; flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Views ─────────────────────────────────────────────────── */
+.view { display: none; }
+.view.active { display: block; }
+
+/* ── Responsive ────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .cmdbar-inner { gap: 8px; }
+  .nav-tab { padding: 5px 10px; }
+  .kpi-row { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+
+<!-- Command Bar -->
+<div class="cmdbar">
+  <div class="cmdbar-inner">
+    <div class="brand">RCS <span>Command</span></div>
+    <div class="sep"></div>
+    <div class="sync-status">
+      <div class="sync-dot" id="sync-dot"></div>
+      <span id="sync-text">Aguardando URL…</span>
+    </div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="showView('overview', this)">Visão Geral</button>
+      <button class="nav-tab" onclick="showView('queue', this)">Fila</button>
+      <button class="nav-tab" onclick="showView('editors', this)">Editores</button>
+      <button class="nav-tab" onclick="showView('clients', this)">Clientes</button>
+    </div>
+    <div class="cmdbar-actions">
+      <button class="btn-sm" onclick="showSetup()">⚙ URL</button>
+      <button class="btn-sm btn-primary" onclick="loadData()">↻</button>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- Alert strip (shown in all views) -->
+  <div class="alert-strip" id="alert-strip" hidden></div>
+
+  <!-- ── VIEW: Visão Geral ──────────────────────────────────── -->
+  <div class="view active" id="view-overview">
+
+    <div class="kpi-row" id="kpi-row">
+      <!-- populated by JS -->
+    </div>
+
+    <!-- Priority queue preview -->
+    <div class="section">
+      <div class="section-head">
+        <h2>🔥 Urgente — próximas 48h</h2>
+        <span class="count" id="kpi-urgent-count">0</span>
+      </div>
+      <div id="urgent-table"><div class="empty-state"><div class="e-icon">✅</div><div>Sem urgências nas próximas 48h</div></div></div>
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <h2>🚫 Bloqueados — sem material bruto</h2>
+        <span class="count" id="kpi-blocked-count">0</span>
+      </div>
+      <div id="blocked-table"><div class="empty-state"><div class="e-icon">✅</div><div>Sem conteúdos bloqueados</div></div></div>
+    </div>
+
+    <div class="section">
+      <div class="section-head">
+        <h2>⚠️ Atrasados — data já passou, não postado</h2>
+        <span class="count" id="kpi-overdue-count">0</span>
+      </div>
+      <div id="overdue-table"><div class="empty-state"><div class="e-icon">✅</div><div>Sem atrasos</div></div></div>
+    </div>
+
+  </div>
+
+  <!-- ── VIEW: Fila ─────────────────────────────────────────── -->
+  <div class="view" id="view-queue">
+    <div class="section">
+      <div class="section-head"><h2>📋 Fila de Produção</h2></div>
+      <div class="queue-filters">
+        <select class="filter-select" id="f-client" onchange="renderQueue()">
+          <option value="">Todos os clientes</option>
+        </select>
+        <select class="filter-select" id="f-editor" onchange="renderQueue()">
+          <option value="">Todos os editores</option>
+        </select>
+        <select class="filter-select" id="f-status" onchange="renderQueue()">
+          <option value="">Todos os status</option>
+          <option value="overdue">Atrasado</option>
+          <option value="crit">≤ 2 dias</option>
+          <option value="soon">3–5 dias</option>
+          <option value="ok">Mais de 5 dias</option>
+          <option value="blocked">Bloqueado (sem bruto)</option>
+          <option value="no-editor">Sem editor</option>
+        </select>
+        <input type="text" class="filter-search" id="f-search" placeholder="🔍 Buscar título, cliente…" oninput="renderQueue()">
+      </div>
+      <div id="queue-table"></div>
+    </div>
+  </div>
+
+  <!-- ── VIEW: Editores ────────────────────────────────────── -->
+  <div class="view" id="view-editors">
+    <div class="section">
+      <div class="section-head"><h2>👥 Carga por Editor</h2></div>
+      <div class="editor-grid" id="editor-grid"></div>
+    </div>
+    <div class="section" id="editor-queue-section" hidden>
+      <div class="section-head">
+        <h2>Fila de <span id="editor-queue-name"></span></h2>
+        <button class="btn-sm" onclick="closeEditorQueue()" style="margin-left:auto">← Voltar</button>
+      </div>
+      <div id="editor-queue-table"></div>
+    </div>
+  </div>
+
+  <!-- ── VIEW: Clientes ────────────────────────────────────── -->
+  <div class="view" id="view-clients">
+    <div class="section">
+      <div class="section-head"><h2>🏢 Clientes</h2></div>
+      <div class="client-cards" id="client-cards"></div>
+    </div>
+    <div class="section" id="client-detail-section" hidden>
+      <div class="section-head">
+        <h2 id="client-detail-name"></h2>
+        <button class="btn-sm" onclick="closeClientDetail()" style="margin-left:auto">← Voltar</button>
+      </div>
+      <div id="client-detail-table"></div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- Setup modal -->
+<div class="overlay" id="overlay" hidden>
+  <div class="modal">
+    <h2>⚙ Conectar Apps Script</h2>
+    <p>Cole a URL gerada após publicar o Apps Script como Web App. A URL termina em <code>/exec</code>.</p>
+    <div class="step-hint">
+      <strong>Como publicar:</strong><br>
+      1. script.google.com → Novo projeto → cole o código .gs<br>
+      2. <strong>Implantar → Nova implantação</strong><br>
+      3. Tipo: <code>Web App</code> · Executar como: <code>Sua conta</code> · Acesso: <code>Qualquer pessoa</code><br>
+      4. Copie a URL e cole abaixo
+    </div>
+    <div class="field">
+      <label>URL do Web App</label>
+      <input type="url" id="url-input" placeholder="https://script.google.com/macros/s/…/exec">
+    </div>
+    <div class="modal-actions">
+      <button class="btn-sm" onclick="hideSetup()">Cancelar</button>
+      <button class="btn-sm btn-primary" onclick="saveSetup()">Salvar e carregar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Constants ────────────────────────────────────────────────
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+
+const CLIENT_COLORS = [
+  ['#58a6ff','rgba(88,166,255,.18)'],
+  ['#3fb950','rgba(63,185,80,.18)'],
+  ['#f0883e','rgba(240,136,62,.18)'],
+  ['#bc8cff','rgba(188,140,255,.18)'],
+  ['#f85149','rgba(248,81,73,.18)'],
+  ['#39d353','rgba(57,211,83,.18)'],
+  ['#d29922','rgba(210,153,34,.18)'],
+  ['#79c0ff','rgba(121,192,255,.18)'],
+];
+
+// Status normalization
+function normalizeStatus(raw) {
+  if (!raw) return 'pending';
+  const s = raw.toLowerCase().trim();
+  if (/post(ado|ed)|publish|publicad|done|conclu/.test(s)) return 'posted';
+  if (/aprovaç|aprovad|approved|ready|entregue|editado|edited/.test(s)) return 'ready';
+  if (/edita(ndo|r|ção)|editing|em edicao/.test(s)) return 'editing';
+  if (/roteiro|script|pre[- ]prod/.test(s)) return 'script';
+  if (/reprova|rejected|erro/.test(s)) return 'error';
+  return 'pending';
+}
+
+const STATUS_LABEL = {
+  posted:  ['Postado',   'b-green'],
+  ready:   ['Pronto',    'b-blue'],
+  editing: ['Editando',  'b-yellow'],
+  script:  ['Roteiro',   'b-purple'],
+  error:   ['Erro',      'b-red'],
+  pending: ['Pendente',  'b-gray'],
+};
+
+function statusBadge(raw) {
+  const [label, cls] = STATUS_LABEL[normalizeStatus(raw)] ?? ['—','b-gray'];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+// Date parsing (DD/MM/YYYY or YYYY-MM-DD or timestamp)
+function parseDate(val) {
+  if (!val || val === '') return null;
+  if (val instanceof Date) return val;
+  const s = String(val).trim();
+  // DD/MM/YYYY
+  const dm = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (dm) return new Date(+dm[3], +dm[2]-1, +dm[1]);
+  // YYYY-MM-DD
+  const ym = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (ym) return new Date(+ym[1], +ym[2]-1, +ym[3]);
+  // Sheets serial number
+  if (/^\d+$/.test(s)) {
+    const ms = (parseInt(s) - 25569) * 86400000;
+    if (ms > 0) return new Date(ms);
+  }
+  return null;
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  return d.toLocaleDateString('pt-BR', {day:'2-digit',month:'2-digit',year:'numeric'});
+}
+
+function daysFromToday(d) {
+  if (!d) return null;
+  const t = new Date(d); t.setHours(0,0,0,0);
+  return Math.round((t - TODAY) / 86400000);
+}
+
+function urgencyOf(row) {
+  const d = parseDate(row.postingDate);
+  if (!d) return 'no-date';
+  const diff = daysFromToday(d);
+  const ns = normalizeStatus(row.status);
+  if (ns === 'posted') return 'posted';
+  if (diff < 0) return 'overdue';
+  if (diff <= 2) return 'crit';
+  if (diff <= 5) return 'soon';
+  return 'ok';
+}
+
+function urgencyClass(urg) {
+  if (urg === 'overdue') return 'urg-overdue';
+  if (urg === 'crit')    return 'urg-crit';
+  if (urg === 'soon')    return 'urg-soon';
+  return 'urg-ok';
+}
+
+function urgencyBadge(row) {
+  const d = parseDate(row.postingDate);
+  const diff = daysFromToday(d);
+  const ns = normalizeStatus(row.status);
+  if (ns === 'posted') return `<span class="badge b-green">Postado</span>`;
+  if (!d) return `<span class="badge b-gray">Sem data</span>`;
+  if (diff < 0) return `<span class="badge b-red">⚠ ${Math.abs(diff)}d atraso</span>`;
+  if (diff === 0) return `<span class="badge b-orange">🔥 Hoje</span>`;
+  if (diff === 1) return `<span class="badge b-orange">🔥 Amanhã</span>`;
+  if (diff <= 2) return `<span class="badge b-orange">${diff}d</span>`;
+  if (diff <= 5) return `<span class="badge b-yellow">${diff}d</span>`;
+  return `<span class="badge b-gray">${diff}d</span>`;
+}
+
+// ── State ────────────────────────────────────────────────────
+let DATA = null; // {clients:[{name,rows,error,_colorIdx}]}
+let ENRICHED = []; // flat rows with _client, _clientIdx
+
+function getUrl() { try { return localStorage.getItem('rcs_cmd_url') || ''; } catch { return ''; } }
+function setUrl(u) { try { localStorage.setItem('rcs_cmd_url', u); } catch {} }
+
+// ── Setup modal ──────────────────────────────────────────────
+function showSetup() {
+  document.getElementById('url-input').value = getUrl();
+  document.getElementById('overlay').hidden = false;
+}
+function hideSetup() { document.getElementById('overlay').hidden = true; }
+function saveSetup() {
+  const u = document.getElementById('url-input').value.trim();
+  if (!u) return;
+  setUrl(u); hideSetup(); loadData();
+}
+document.getElementById('overlay').addEventListener('click', e => {
+  if (e.target.id === 'overlay') hideSetup();
+});
+
+// ── Sync status ──────────────────────────────────────────────
+function setSyncStatus(state, text) {
+  const dot = document.getElementById('sync-dot');
+  dot.className = 'sync-dot ' + (state === 'ok' ? 'ok' : state === 'err' ? 'err' : state === 'loading' ? 'spin' : '');
+  document.getElementById('sync-text').textContent = text;
+}
+
+// ── Load data ────────────────────────────────────────────────
+async function loadData() {
+  const url = getUrl();
+  if (!url) { setSyncStatus('', 'Configure a URL'); showSetup(); return; }
+  setSyncStatus('loading', 'Sincronizando…');
+  clearViews();
+  try {
+    const res = await fetch(url, { redirect: 'follow' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    DATA = await res.json();
+    if (DATA.error) throw new Error(DATA.error);
+
+    // Assign color indices
+    DATA.clients.forEach((c, i) => c._colorIdx = i % CLIENT_COLORS.length);
+
+    // Flatten rows — skip completely empty rows (title/category/script AND date both blank)
+    ENRICHED = [];
+    DATA.clients.forEach(c => {
+      (c.rows || []).forEach(r => {
+        const hasTitle = !!(r.script || r.category || r.title || '').trim();
+        const hasDate  = !!parseDate(r.postingDate);
+        if (!hasTitle && !hasDate) return; // skip ghost rows
+        ENRICHED.push({ ...r, _client: c.name, _clientIdx: c._colorIdx });
+      });
+    });
+
+    setSyncStatus('ok', 'Atualizado ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'}));
+    buildAll();
+  } catch(e) {
+    setSyncStatus('err', 'Erro: ' + e.message);
+    document.getElementById('alert-strip').hidden = false;
+    document.getElementById('alert-strip').innerHTML =
+      `<div class="alert-item alert-crit"><span class="a-icon">⛔</span>
+       <span><span class="a-label">Falha ao carregar:</span>${e.message} — verifique a URL e as permissões do Apps Script.</span></div>`;
+  }
+}
+
+function clearViews() {
+  document.getElementById('alert-strip').hidden = true;
+  document.getElementById('alert-strip').innerHTML = '';
+  document.getElementById('kpi-row').innerHTML = '';
+  document.getElementById('urgent-table').innerHTML = '';
+  document.getElementById('blocked-table').innerHTML = '';
+  document.getElementById('overdue-table').innerHTML = '';
+  document.getElementById('queue-table').innerHTML = '';
+  document.getElementById('editor-grid').innerHTML = '';
+  document.getElementById('client-cards').innerHTML = '';
+}
+
+// ── Build everything ─────────────────────────────────────────
+function buildAll() {
+  buildAlerts();
+  buildKPIs();
+  buildOverview();
+  buildFilters();
+  renderQueue();
+  buildEditors();
+  buildClientCards();
+}
+
+// ── Alerts ───────────────────────────────────────────────────
+function buildAlerts() {
+  const strip = document.getElementById('alert-strip');
+  const alerts = [];
+
+  const overdue = ENRICHED.filter(r => urgencyOf(r) === 'overdue');
+  const crit    = ENRICHED.filter(r => urgencyOf(r) === 'crit');
+  const blocked = ENRICHED.filter(r => {
+    const ns = normalizeStatus(r.status);
+    if (ns === 'posted' || ns === 'ready') return false;
+    const diff = daysFromToday(parseDate(r.postingDate));
+    if (diff === null || diff > 30) return false; // only count items posting within 30 days
+    const rawFoot = r.recording || r.rawFootage || '';
+    return !rawFoot || rawFoot === '' || rawFoot.toLowerCase() === 'não' || rawFoot === '❌';
+  });
+  const noEditor = ENRICHED.filter(r => {
+    const ns = normalizeStatus(r.status);
+    if (ns === 'posted') return false;
+    const diff = daysFromToday(parseDate(r.postingDate));
+    if (diff === null || diff > 30) return false; // only count items posting within 30 days
+    return !r.editor || r.editor.trim() === '';
+  });
+
+  if (overdue.length)
+    alerts.push({ cls:'alert-crit', icon:'🚨', label:`${overdue.length} conteúdo${overdue.length>1?'s':''} ATRASADO${overdue.length>1?'S':''}`, msg:'data de postagem já passou sem o conteúdo ser postado.' });
+  if (crit.length)
+    alerts.push({ cls:'alert-warn', icon:'🔥', label:`${crit.length} conteúdo${crit.length>1?'s':''} urgente${crit.length>1?'s':''}`, msg:'postagem nas próximas 48h.' });
+  if (blocked.length)
+    alerts.push({ cls:'alert-warn', icon:'🚫', label:`${blocked.length} bloqueado${blocked.length>1?'s':''}`, msg:'sem material bruto disponível para edição.' });
+  if (noEditor.length)
+    alerts.push({ cls:'alert-info', icon:'👤', label:`${noEditor.length} sem editor`, msg:'conteúdos pendentes sem editor atribuído.' });
+
+  if (!alerts.length) { strip.hidden = true; return; }
+  strip.hidden = false;
+  strip.innerHTML = alerts.map(a =>
+    `<div class="alert-item ${a.cls}"><span class="a-icon">${a.icon}</span>
+     <span><span class="a-label">${a.label}</span> ${a.msg}</span></div>`
+  ).join('');
+}
+
+// ── KPIs ─────────────────────────────────────────────────────
+function buildKPIs() {
+  const all = ENRICHED;
+  const pending = all.filter(r => !['posted'].includes(normalizeStatus(r.status)));
+  const overdue = all.filter(r => urgencyOf(r) === 'overdue');
+  const crit    = all.filter(r => urgencyOf(r) === 'crit');
+  const posted  = all.filter(r => normalizeStatus(r.status) === 'posted');
+  const blocked = all.filter(r => {
+    const ns = normalizeStatus(r.status);
+    if (ns === 'posted' || ns === 'ready') return false;
+    const diff = daysFromToday(parseDate(r.postingDate));
+    if (diff === null || diff > 30) return false; // 30-day horizon
+    const rf = r.recording || r.rawFootage || '';
+    return !rf || rf === '' || rf.toLowerCase() === 'não' || rf === '❌';
+  });
+  const noEditor = pending.filter(r => {
+    const diff = daysFromToday(parseDate(r.postingDate));
+    if (diff === null || diff > 30) return false; // 30-day horizon
+    return !r.editor || r.editor.trim() === '';
+  });
+
+  const thisMonth = all.filter(r => {
+    const d = parseDate(r.postingDate);
+    return d && d.getMonth() === TODAY.getMonth() && d.getFullYear() === TODAY.getFullYear();
+  });
+  const postedThisMonth = thisMonth.filter(r => normalizeStatus(r.status) === 'posted');
+
+  const kpis = [
+    { label:'Atrasados',      val:overdue.length,    sub:'data passou, não postado', cls:'kpi-crit' },
+    { label:'Urgente (≤48h)', val:crit.length,       sub:'prazo iminente',           cls:'kpi-warn' },
+    { label:'Bloqueados',     val:blocked.length,    sub:'sem material bruto',       cls:'kpi-warn' },
+    { label:'Sem Editor',     val:noEditor.length,   sub:'pendentes sem atribuição', cls:'kpi-purple' },
+    { label:'Pendentes',      val:pending.length,    sub:'total em produção',        cls:'kpi-blue' },
+    { label:'Postados (mês)', val:`${postedThisMonth.length}/${thisMonth.length}`, sub:'deste mês', cls:'kpi-ok' },
+  ];
+
+  document.getElementById('kpi-row').innerHTML = kpis.map(k =>
+    `<div class="kpi-card ${k.cls}">
+      <div class="k-label">${k.label}</div>
+      <div class="k-val">${k.val}</div>
+      <div class="k-sub">${k.sub}</div>
+    </div>`
+  ).join('');
+}
+
+// ── Overview tables ───────────────────────────────────────────
+function buildOverview() {
+  const urgent  = ENRICHED.filter(r => urgencyOf(r) === 'crit').sort(byDate);
+  const overdue = ENRICHED.filter(r => urgencyOf(r) === 'overdue').sort(byDate);
+  const blocked = ENRICHED.filter(r => {
+    const ns = normalizeStatus(r.status);
+    if (ns === 'posted' || ns === 'ready') return false;
+    const diff = daysFromToday(parseDate(r.postingDate));
+    if (diff === null || diff > 30) return false; // 30-day horizon
+    const rf = r.recording || r.rawFootage || '';
+    return !rf || rf === '' || rf.toLowerCase() === 'não' || rf === '❌';
+  }).sort(byDate);
+
+  document.getElementById('kpi-urgent-count').textContent  = urgent.length;
+  document.getElementById('kpi-blocked-count').textContent = blocked.length;
+  document.getElementById('kpi-overdue-count').textContent = overdue.length;
+
+  const cols = ['_client','postingDate','_title','editor','status','_urgency'];
+  document.getElementById('urgent-table').innerHTML  = urgent.length  ? miniTable(urgent)  : emptyOk('Nenhuma urgência nas próximas 48h');
+  document.getElementById('overdue-table').innerHTML = overdue.length ? miniTable(overdue) : emptyOk('Sem atrasos');
+  document.getElementById('blocked-table').innerHTML = blocked.length ? miniTable(blocked) : emptyOk('Sem conteúdos bloqueados');
+}
+
+function byDate(a, b) {
+  const da = parseDate(a.postingDate) || new Date('2099-01-01');
+  const db = parseDate(b.postingDate) || new Date('2099-01-01');
+  return da - db;
+}
+
+function emptyOk(msg) {
+  return `<div class="empty-state"><div class="e-icon">✅</div><div>${msg}</div></div>`;
+}
+
+function miniTable(rows) {
+  const head = `<thead><tr>
+    <th>Cliente</th><th>Data Postagem</th><th>Título</th>
+    <th>Editor</th><th>Status</th><th>Prazo</th><th>Aprovação</th>
+  </tr></thead>`;
+  const body = `<tbody>${rows.slice(0,30).map(r => {
+    const urg = urgencyOf(r);
+    return `<tr class="${urgencyClass(urg)}">
+      <td>${clientPill(r._client, r._clientIdx)}</td>
+      <td style="white-space:nowrap">${fmtDate(parseDate(r.postingDate))}</td>
+      <td style="max-width:200px;white-space:normal">${r.script || r.category || '—'}</td>
+      <td>${r.editor || '<span style="color:var(--fg3)">—</span>'}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>${urgencyBadge(r)}</td>
+      <td>${r.approvalLink ? `<a href="${r.approvalLink}" target="_blank">🔗 Ver</a>` : '—'}</td>
+    </tr>`;
+  }).join('')}</tbody>`;
+  return `<div class="tbl-wrap"><table>${head}${body}</table></div>`;
+}
+
+// ── Client pill ───────────────────────────────────────────────
+function clientPill(name, idx) {
+  const [fg, bg] = CLIENT_COLORS[idx % CLIENT_COLORS.length];
+  return `<span class="c-pill" style="background:${bg};color:${fg}">${name}</span>`;
+}
+
+// ── Filters ───────────────────────────────────────────────────
+function buildFilters() {
+  const clients = [...new Set(ENRICHED.map(r => r._client))];
+  const editors = [...new Set(ENRICHED.map(r => r.editor).filter(Boolean))].sort();
+
+  ['f-client'].forEach(id => {
+    const sel = document.getElementById(id);
+    const first = sel.options[0].outerHTML;
+    sel.innerHTML = first;
+    clients.forEach(c => { const o = document.createElement('option'); o.value = o.textContent = c; sel.appendChild(o); });
+  });
+  ['f-editor'].forEach(id => {
+    const sel = document.getElementById(id);
+    const first = sel.options[0].outerHTML;
+    sel.innerHTML = first;
+    editors.forEach(e => { const o = document.createElement('option'); o.value = o.textContent = e; sel.appendChild(o); });
+  });
+}
+
+// ── Queue ─────────────────────────────────────────────────────
+function renderQueue() {
+  const fClient = document.getElementById('f-client').value;
+  const fEditor = document.getElementById('f-editor').value;
+  const fStatus = document.getElementById('f-status').value;
+  const fSearch = document.getElementById('f-search').value.toLowerCase();
+
+  let rows = ENRICHED.filter(r => normalizeStatus(r.status) !== 'posted');
+
+  if (fClient) rows = rows.filter(r => r._client === fClient);
+  if (fEditor) rows = rows.filter(r => r.editor === fEditor);
+  if (fSearch) rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(fSearch)));
+
+  if (fStatus === 'overdue') rows = rows.filter(r => urgencyOf(r) === 'overdue');
+  else if (fStatus === 'crit') rows = rows.filter(r => urgencyOf(r) === 'crit');
+  else if (fStatus === 'soon') rows = rows.filter(r => urgencyOf(r) === 'soon');
+  else if (fStatus === 'ok')   rows = rows.filter(r => urgencyOf(r) === 'ok');
+  else if (fStatus === 'blocked') rows = rows.filter(r => {
+    const rf = r.recording || r.rawFootage || '';
+    return !rf || rf === '' || rf.toLowerCase() === 'não' || rf === '❌';
+  });
+  else if (fStatus === 'no-editor') rows = rows.filter(r => !r.editor || !r.editor.trim());
+
+  rows.sort(byDate);
+
+  if (!rows.length) {
+    document.getElementById('queue-table').innerHTML = `<div class="empty-state"><div class="e-icon">🔍</div><div>Nenhum resultado</div></div>`;
+    return;
+  }
+
+  const head = `<thead><tr>
+    <th>Urgência</th><th>Cliente</th><th>Data Postagem</th><th>Categoria</th>
+    <th>Editor</th><th>Status</th><th>Entrega</th><th>Aprovação</th><th>Link IG</th>
+  </tr></thead>`;
+  const body = `<tbody>${rows.map(r => {
+    const urg = urgencyOf(r);
+    const rf = r.recording || r.rawFootage || '';
+    const hasRaw = rf && rf !== '' && rf.toLowerCase() !== 'não' && rf !== '❌';
+    const blocked = !hasRaw && normalizeStatus(r.status) !== 'ready';
+    return `<tr class="${urgencyClass(urg)}">
+      <td>${urgencyBadge(r)}${blocked ? ' <span class="badge b-orange" style="font-size:10px">🚫 sem bruto</span>' : ''}</td>
+      <td>${clientPill(r._client, r._clientIdx)}</td>
+      <td style="white-space:nowrap">${fmtDate(parseDate(r.postingDate))}</td>
+      <td style="max-width:180px;white-space:normal">${r.category || r.script || '—'}</td>
+      <td>${r.editor || '<span style="color:var(--fg3)">—</span>'}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td style="white-space:nowrap">${fmtDate(parseDate(r.deliveryDate))}</td>
+      <td>${r.approvalLink ? `<a href="${r.approvalLink}" target="_blank">🔗</a>` : '—'}</td>
+      <td>${r.igLink ? `<a href="${r.igLink}" target="_blank">🔗</a>` : '—'}</td>
+    </tr>`;
+  }).join('')}</tbody>`;
+
+  document.getElementById('queue-table').innerHTML = `<div class="tbl-wrap"><table>${head}${body}</table></div>`;
+}
+
+// ── Editors ───────────────────────────────────────────────────
+function buildEditors() {
+  const pending = ENRICHED.filter(r => normalizeStatus(r.status) !== 'posted');
+  const editorMap = {};
+
+  pending.forEach(r => {
+    const name = r.editor && r.editor.trim() ? r.editor.trim() : '(Sem editor)';
+    if (!editorMap[name]) editorMap[name] = { total:0, crit:0, overdue:0, rows:[] };
+    editorMap[name].total++;
+    const urg = urgencyOf(r);
+    if (urg === 'crit') editorMap[name].crit++;
+    if (urg === 'overdue') editorMap[name].overdue++;
+    editorMap[name].rows.push(r);
+  });
+
+  const grid = document.getElementById('editor-grid');
+  if (!Object.keys(editorMap).length) {
+    grid.innerHTML = `<div class="empty-state"><div class="e-icon">👤</div><div>Nenhum dado de editor</div></div>`;
+    return;
+  }
+
+  const sorted = Object.entries(editorMap).sort((a,b) => (b[1].overdue+b[1].crit) - (a[1].overdue+a[1].crit));
+  grid.innerHTML = sorted.map(([name, d]) => {
+    const warn = d.overdue + d.crit;
+    return `<div class="editor-card" onclick="openEditorQueue('${name.replace(/'/g,"\\'")}')">
+      <div class="e-name">${name}</div>
+      <div class="editor-stat-row">
+        <div class="e-stat">
+          <div class="e-num" style="color:var(--fg)">${d.total}</div>
+          <div class="e-lbl">Total</div>
+        </div>
+        <div class="e-stat">
+          <div class="e-num" style="color:${d.overdue ? 'var(--red)' : 'var(--fg3)'}">${d.overdue}</div>
+          <div class="e-lbl">Atrasados</div>
+        </div>
+        <div class="e-stat">
+          <div class="e-num" style="color:${d.crit ? 'var(--orange)' : 'var(--fg3)'}">${d.crit}</div>
+          <div class="e-lbl">Urgentes</div>
+        </div>
+      </div>
+      ${warn > 0 ? `<div style="margin-top:8px"><span class="badge b-red">⚠ ${warn} requer atenção</span></div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+let _currentEditor = null;
+function openEditorQueue(name) {
+  _currentEditor = name;
+  document.getElementById('editor-queue-name').textContent = name;
+  const rows = ENRICHED.filter(r => {
+    const n = r.editor && r.editor.trim() ? r.editor.trim() : '(Sem editor)';
+    return n === name && normalizeStatus(r.status) !== 'posted';
+  }).sort(byDate);
+  document.getElementById('editor-queue-table').innerHTML = miniTable(rows);
+  document.getElementById('editor-queue-section').hidden = false;
+  document.getElementById('editor-grid').style.display = 'none';
+}
+function closeEditorQueue() {
+  document.getElementById('editor-queue-section').hidden = true;
+  document.getElementById('editor-grid').style.display = '';
+}
+
+// ── Client cards ──────────────────────────────────────────────
+function buildClientCards() {
+  if (!DATA) return;
+  const wrap = document.getElementById('client-cards');
+
+  wrap.innerHTML = DATA.clients.map(c => {
+    const rows = c.rows || [];
+    if (!rows.length && c.error) {
+      return `<div class="client-card" style="border-left:3px solid var(--red)">
+        <div class="cc-head"><div class="cc-name">${c.name}</div></div>
+        <div style="font-size:11px;color:var(--red)">⚠ Erro: ${c.error}</div>
+      </div>`;
+    }
+    const [fg, bg] = CLIENT_COLORS[c._colorIdx % CLIENT_COLORS.length];
+    const thisMonth = rows.filter(r => {
+      const d = parseDate(r.postingDate);
+      return d && d.getMonth() === TODAY.getMonth() && d.getFullYear() === TODAY.getFullYear();
+    });
+    const posted = thisMonth.filter(r => normalizeStatus(r.status) === 'posted');
+    const pct = thisMonth.length ? Math.round(posted.length / thisMonth.length * 100) : 0;
+    const overdue = rows.filter(r => urgencyOf(r) === 'overdue').length;
+    const crit    = rows.filter(r => urgencyOf(r) === 'crit').length;
+
+    // Next upcoming
+    const upcoming = rows
+      .filter(r => { const d = parseDate(r.postingDate); return d && daysFromToday(d) >= 0 && normalizeStatus(r.status) !== 'posted'; })
+      .sort(byDate)[0];
+    const nextLabel = upcoming ? fmtDate(parseDate(upcoming.postingDate)) : '—';
+
+    return `<div class="client-card" onclick="openClientDetail('${c.name.replace(/'/g,"\\'")}')">
+      <div class="cc-head">
+        <div class="cc-name" style="color:${fg}">${c.name}</div>
+        <div class="cc-next">Próximo: ${nextLabel}</div>
+      </div>
+      <div class="cc-stats">
+        <div class="cc-stat"><b>${thisMonth.length}</b> posts mês</div>
+        <div class="cc-stat" style="color:${overdue?'var(--red)':'inherit'}"><b>${overdue}</b> atrasados</div>
+        <div class="cc-stat" style="color:${crit?'var(--orange)':'inherit'}"><b>${crit}</b> urgentes</div>
+      </div>
+      <div class="cc-prog-label">${posted.length}/${thisMonth.length} postados este mês</div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${pct}%;background:${fg}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function openClientDetail(name) {
+  const c = DATA.clients.find(x => x.name === name);
+  if (!c) return;
+  document.getElementById('client-detail-name').textContent = name;
+  const rows = (c.rows || []).sort(byDate);
+  document.getElementById('client-detail-table').innerHTML =
+    rows.length ? miniTableFull(rows) : emptyOk('Sem conteúdos');
+  document.getElementById('client-cards').style.display = 'none';
+  document.getElementById('client-detail-section').hidden = false;
+}
+function closeClientDetail() {
+  document.getElementById('client-cards').style.display = '';
+  document.getElementById('client-detail-section').hidden = true;
+}
+
+function miniTableFull(rows) {
+  const head = `<thead><tr>
+    <th>Data Postagem</th><th>Categoria</th><th>Editor</th>
+    <th>Status</th><th>Prazo</th><th>Bruto</th><th>Link IG</th><th>Aprovação</th><th>Último Erro</th>
+  </tr></thead>`;
+  const body = `<tbody>${rows.map(r => {
+    const urg = urgencyOf(r);
+    const rf = r.recording || r.rawFootage || '';
+    const hasRaw = rf && rf !== '' && rf.toLowerCase() !== 'não' && rf !== '❌';
+    return `<tr class="${urgencyClass(urg)}">
+      <td style="white-space:nowrap">${fmtDate(parseDate(r.postingDate))}</td>
+      <td style="max-width:180px;white-space:normal">${r.category || r.script || '—'}</td>
+      <td>${r.editor || '<span style="color:var(--fg3)">—</span>'}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>${urgencyBadge(r)}</td>
+      <td>${hasRaw ? '✅' : '<span style="color:var(--red)">❌</span>'}</td>
+      <td>${r.igLink ? `<a href="${r.igLink}" target="_blank">🔗</a>` : '—'}</td>
+      <td>${r.approvalLink ? `<a href="${r.approvalLink}" target="_blank">🔗</a>` : '—'}</td>
+      <td style="max-width:180px;white-space:normal;color:${r.lastError?'var(--red)':'inherit'}">${r.lastError || '—'}</td>
+    </tr>`;
+  }).join('')}</tbody>`;
+  return `<div class="tbl-wrap"><table>${head}${body}</table></div>`;
+}
+
+// ── View switching ────────────────────────────────────────────
+function showView(id, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── Init ─────────────────────────────────────────────────────
+(function() {
+  // URL hardcoded — troque aqui se reimplantar o Apps Script
+  const HARDCODED_URL = 'https://script.google.com/macros/s/AKfycbyqau49ArrZPZt_qvAED9Oal7et8f6OKQu0THXJ7Z56En9_5Kwj8bttiLhZLvWkaJn-/exec';
+  if (HARDCODED_URL) setUrl(HARDCODED_URL);
+  const url = getUrl();
+  if (url) loadData();
+  else showSetup();
+})();
+</script>
