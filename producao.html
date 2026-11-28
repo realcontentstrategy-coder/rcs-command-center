@@ -749,10 +749,18 @@ async function loadData() {
   }
 
   try {
+    // Apps Script pode demorar 30-45s processando 8 planilhas — timeout generoso
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const timer = setTimeout(() => controller.abort(), 55000);
+
+    // Atualiza mensagem após 10s para o usuário saber que ainda está carregando
+    const slowMsg = setTimeout(() => {
+      document.getElementById('lastUpdated').textContent = '⏳ Lendo planilhas… (pode levar até 1 minuto)';
+    }, 10000);
+
     const res = await fetch(APPS_SCRIPT_URL + '?t=' + Date.now(), { signal: controller.signal });
     clearTimeout(timer);
+    clearTimeout(slowMsg);
     const json = await res.json();
 
     if (json.success && Array.isArray(json.clients)) {
@@ -770,7 +778,10 @@ async function loadData() {
     }
   } catch(e) {
     console.error('Erro ao carregar Apps Script:', e.message);
-    document.getElementById('lastUpdated').textContent = '❌ Erro ao carregar planilhas: ' + e.message;
+    const msg = e.name === 'AbortError'
+      ? '⏱️ Tempo esgotado — Apps Script demorou mais de 55s. Tente novamente.'
+      : '❌ Erro ao carregar planilhas: ' + e.message;
+    document.getElementById('lastUpdated').textContent = msg;
     renderAll(null);
   }
 
