@@ -760,33 +760,35 @@ function colorForClient(name) {
 // ── LOAD DATA ──
 async function loadData() {
   const btn = document.getElementById('refreshBtn');
-  const icon = document.getElementById('refreshIcon');
   btn.classList.add('spinning');
 
-  let sheetData = null;
+  // Render immediately with static data — don't wait for the network
+  renderAll(globalData);
+
+  // Try Apps Script in background
   try {
-    const res = await fetch(APPS_SCRIPT_URL + '?t=' + Date.now());
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(APPS_SCRIPT_URL + '?t=' + Date.now(), { signal: controller.signal });
+    clearTimeout(timer);
     const json = await res.json();
-    if (Array.isArray(json)) sheetData = json;
-    else if (json.data) sheetData = json.data;
+    let sheetData = Array.isArray(json) ? json : (json.data || null);
+    if (sheetData) {
+      sheetData = sheetData.filter(r => {
+        const hasTitle = !!(r.script || r.category || r.title || '').trim();
+        const hasDate  = !!parseDate(r.postingDate);
+        return hasTitle || hasDate;
+      });
+      globalData = sheetData;
+      renderAll(sheetData);
+      document.getElementById('lastUpdated').textContent = 'Planilha sincronizada ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
+    }
   } catch(e) {
-    console.warn('Could not load Apps Script data:', e);
+    console.warn('Apps Script indisponível — usando dados locais:', e.message);
+    document.getElementById('lastUpdated').textContent = 'Dados locais (reunião 27/11)';
   }
-
-  // Filter ghost rows
-  if (sheetData) {
-    sheetData = sheetData.filter(r => {
-      const hasTitle = !!(r.script || r.category || r.title || '').trim();
-      const hasDate  = !!parseDate(r.postingDate);
-      return hasTitle || hasDate;
-    });
-  }
-
-  globalData = sheetData;
-  renderAll(sheetData);
 
   btn.classList.remove('spinning');
-  document.getElementById('lastUpdated').textContent = 'Atualizado ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
 }
 
 // ── RENDER ALL ──
@@ -1164,6 +1166,8 @@ function closeModal(e) {
 }
 
 // ── INIT ──
+// Render static data immediately on page load, then try to sync sheets
+renderAll(null);
 loadData();
 </script>
 </body>
