@@ -599,36 +599,30 @@ body { padding-left: max(0px, env(safe-area-inset-left,0px)); padding-right: max
 
 <script>
 // ── DATA ──────────────────────────────────────────────────────────
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyqau49ArrZPZt_qvAED9Oal7et8f6OKQu0THXJ7Z56En9_5Kwj8bttiLhZLvWkaJn-/exec';
+// IMPORTANTE: Substitua pela URL do seu Apps Script após fazer o deploy
+// Apps Script > Deploy > Nova implantação > App da Web
+// Execute as: Você | Quem tem acesso: Qualquer pessoa
+const APPS_SCRIPT_URL = 'COLE_AQUI_A_URL_DO_SEU_APPS_SCRIPT';
 
-let globalData = null;
+let globalData = null;      // dados brutos do Apps Script {success, timestamp, clients:[]}
 let filaFilter = 'todos';
+let lastSyncTime = null;
 
-// ── LOCAL CLIENT DATA (from meeting transcripts + Google Sheets) ──
+// ── METADADOS FIXOS DOS CLIENTES (configuração manual) ──
+// Atualizar: contrato/mês, gestora, destaque
 const CLIENT_META = {
-  'MB Tax':         { color: 'blue',   manager: 'Gestora', gestora: null, contrato: 20, destaque: 'Cliente maior — CRM ativo' },
-  'DZAP':           { color: 'purple', manager: 'Gestora', gestora: null, contrato: 20, destaque: '' },
-  'WeWrapIt':       { color: 'teal',   manager: 'Gestora', gestora: null, contrato: 20, destaque: '' },
-  'Lu IELTS':       { color: 'orange', manager: 'Gestora', gestora: null, contrato: 20, destaque: '' },
-  'RCS':            { color: 'pink',   manager: 'Interno', gestora: null, contrato: 0,  destaque: 'Conta interna' },
-  'Theagentmiguel': { color: 'red',    manager: 'Flávia',  gestora: 'Flávia Schmitz', contrato: 10, destaque: '⚠️ Transição Moni→Flávia — atrasos, aprovação obrigatória' },
-  'Pri TCF':        { color: 'yellow', manager: 'Gestora', gestora: null, contrato: 20, destaque: '' },
-  'Lakehouse':      { color: 'green',  manager: 'Flávia',  gestora: 'Flávia Schmitz', contrato: 20, destaque: 'S5 cancelado, reorganização de arquivos S19+' },
-  'Onpod':          { color: 'orange', manager: 'Flávia',  gestora: 'Flávia Schmitz', contrato: 20, destaque: '⚠️ 10 dias sem postagem — fila de edição acumulada' },
+  'RCS':            { color: 'pink',   gestora: null,              contrato: 0,  destaque: 'Conta interna RCS' },
+  'DZAP':           { color: 'purple', gestora: null,              contrato: 20, destaque: '' },
+  'WeWrapIt':       { color: 'teal',   gestora: null,              contrato: 20, destaque: '' },
+  'MB Tax':         { color: 'blue',   gestora: null,              contrato: 20, destaque: '' },
+  'Lu IELTS':       { color: 'orange', gestora: null,              contrato: 20, destaque: '' },
+  'Pri TCF':        { color: 'yellow', gestora: null,              contrato: 20, destaque: '' },
+  'Theagentmiguel': { color: 'red',    gestora: 'Flávia Schmitz',  contrato: 10, destaque: '⚠️ Aprovação obrigatória antes de postar' },
+  'Leticia':        { color: 'pink',   gestora: null,              contrato: 20, destaque: '' },
 };
 
-// ── FILA DE EDIÇÃO (dados da reunião 27/11) ──
-const FILA_DATA = [
-  { title: 'S22, S21, S15, S26, S28, S25', client: 'Lakehouse', editor: 'Flávia/Marcele', status: 'aprovado', prazo: '28/11', prioridade: 'crit', note: 'Aprovados, prontos para postar sequencialmente' },
-  { title: 'S5 (cancelado — reaproveitar)', client: 'Lakehouse', editor: 'Letícia', status: 'cancel', prazo: '—', prioridade: 'warn', note: 'Buscar script de locução remota' },
-  { title: 'S15, S21 (nova rodada aprovação)', client: 'Lakehouse', editor: 'Flávia', status: 'rev', prazo: '29/11', prioridade: 'warn', note: 'Enviar para aprovação do cliente' },
-  { title: 'Lote vídeos prontos (aprovação pendente)', client: 'Theagentmiguel', editor: 'RCS/Alan', status: 'rev', prazo: '30/11', prioridade: 'crit', note: 'Miguel exige aprovação de TUDO antes de postar' },
-  { title: 'Vídeos pendentes até dia 4', client: 'Theagentmiguel', editor: 'Alan Chaves', status: 'edit', prazo: '04/12', prioridade: 'crit', note: 'Novas refs de estilo + diretrizes de fonte' },
-  { title: 'Vídeo francês para página de vendas', client: 'Lakehouse', editor: 'Letícia', status: 'edit', prazo: '29/11', prioridade: 'crit', note: 'Finalizar e enviar ao cliente Jeremy' },
-  { title: 'Material bruto S19+', client: 'Lakehouse', editor: 'Videomaker', status: 'org', prazo: '30/11', prioridade: 'warn', note: 'Organizar pastas no Drive — arquivos soltos' },
-  { title: 'Fila de edição acumulada (apenas 2 aprovados, 4 editados)', client: 'Onpod', editor: 'Anne Carolina', status: 'edit', prazo: '01/12', prioridade: 'crit', note: 'Inventariar material bruto disponível' },
-  { title: 'Vídeos de referência — novos formatos', client: 'Lakehouse', editor: 'Letícia', status: 'ref', prazo: '—', prioridade: 'ok', note: 'Gravação remota, voice over, chamadas de vídeo' },
-];
+// ── FILA DE EDIÇÃO (manter atualizado manualmente ou futuro: via planilha) ──
+const FILA_DATA = [];
 
 const STATUS_LABEL = {
   aprovado: { text: 'Aprovado ✓', cls: 'ok' },
@@ -643,6 +637,16 @@ const PRIO_LABEL = {
   warn: { text: '🟡 Atenção', cls: 'warn' },
   ok:   { text: '🟢 OK', cls: 'ok' },
 };
+
+// ── HELPER: buscar dados de cliente do globalData ──
+function getClientFromSheet(name) {
+  if (!globalData || !globalData.clients) return null;
+  return globalData.clients.find(c =>
+    c.name.toLowerCase() === name.toLowerCase() ||
+    c.name.toLowerCase().includes(name.toLowerCase()) ||
+    name.toLowerCase().includes(c.name.toLowerCase())
+  );
+}
 
 // ── WEEK DATA ──
 function getWeekDays() {
@@ -667,55 +671,33 @@ const WEEK_POSTS = {
 function fmt(d) { return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`; }
 function fmtFull(d) { return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; }
 
-// Pre-populate week with data from meeting
+// Pre-populate week
 const today = new Date();
 const todayKey = fmt(today);
 const days = getWeekDays();
 
-// Build a rough week schedule from meeting notes
-function buildWeekPosts(sheetData) {
+// Build week schedule from API data (new format: {success, clients:[{name, recentPosts:[{date,title,status}]}]})
+function buildWeekPosts(apiData) {
   const posts = {};
   days.forEach(d => { posts[fmt(d)] = []; });
 
-  // From meeting: Lakehouse S22, S21, S15... approved, post sequentially
-  const lhApproved = ['S22','S21','S26','S28','S25'];
-  lhApproved.forEach((ep, i) => {
-    const d = new Date(days[1]);
-    d.setDate(d.getDate() + i);
-    const k = fmt(d);
-    if (posts[k] !== undefined) {
-      posts[k].push({ label: `LH ${ep}`, type: 'sched', client: 'Lakehouse' });
-    }
-  });
+  if (!apiData || !apiData.clients) return posts;
 
-  // Miguel: needs to catch up, daily posts
-  for (let i = 0; i < 5; i++) {
-    const d = new Date(days[i]);
-    const k = fmt(d);
-    if (posts[k] !== undefined && i < 5) {
-      posts[k].push({ label: 'Miguel', type: i < 2 ? 'atras' : 'pend', client: 'Theagentmiguel' });
-    }
-  }
-
-  // Onpod: 1 post/day goal
-  posts[fmt(days[2])] = posts[fmt(days[2])] || [];
-  posts[fmt(days[2])].push({ label: 'Onpod S4+', type: 'pend', client: 'Onpod' });
-  posts[fmt(days[4])] = posts[fmt(days[4])] || [];
-  posts[fmt(days[4])].push({ label: 'Onpod', type: 'pend', client: 'Onpod' });
-
-  // Add data from Google Sheets if available
-  if (sheetData) {
-    sheetData.forEach(r => {
-      if (!r.postingDate || r.status === 'posted') return;
-      const d = parseDate(r.postingDate);
+  apiData.clients.forEach(client => {
+    if (!client.recentPosts) return;
+    const shortName = client.name.substring(0, 8);
+    client.recentPosts.forEach(post => {
+      const d = parseDate(post.date);
       if (!d) return;
       const k = fmt(d);
-      if (posts[k] !== undefined) {
-        const type = d < today ? 'atras' : (r.status === 'approved' ? 'sched' : 'pend');
-        posts[k].push({ label: `${(r.client||'').substring(0,8)} ${r.script||r.title||''}`.trim().substring(0,14), type, client: r.client });
-      }
+      if (posts[k] === undefined) return;
+      const statusNorm = (post.status || '').toLowerCase();
+      let type = 'pend';
+      if (statusNorm === 'postado') type = 'sched';
+      else if (d < today) type = 'atras';
+      posts[k].push({ label: (shortName + ' ' + (post.title||'')).trim().substring(0,14), type, client: client.name });
     });
-  }
+  });
 
   return posts;
 }
@@ -756,30 +738,40 @@ async function loadData() {
   const btn = document.getElementById('refreshBtn');
   btn.classList.add('spinning');
 
-  // Render immediately with static data — don't wait for the network
-  renderAll(globalData);
+  // Show loading state immediately
+  document.getElementById('lastUpdated').textContent = 'Carregando dados das planilhas…';
+  renderAll(null);
 
-  // Try Apps Script in background
+  if (APPS_SCRIPT_URL === 'COLE_AQUI_A_URL_DO_SEU_APPS_SCRIPT') {
+    document.getElementById('lastUpdated').textContent = '⚠️ Apps Script não configurado — configure a URL no código';
+    btn.classList.remove('spinning');
+    return;
+  }
+
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), 15000);
     const res = await fetch(APPS_SCRIPT_URL + '?t=' + Date.now(), { signal: controller.signal });
     clearTimeout(timer);
     const json = await res.json();
-    let sheetData = Array.isArray(json) ? json : (json.data || null);
-    if (sheetData) {
-      sheetData = sheetData.filter(r => {
-        const hasTitle = !!(r.script || r.category || r.title || '').trim();
-        const hasDate  = !!parseDate(r.postingDate);
-        return hasTitle || hasDate;
-      });
-      globalData = sheetData;
-      renderAll(sheetData);
-      document.getElementById('lastUpdated').textContent = 'Planilha sincronizada ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
+
+    if (json.success && Array.isArray(json.clients)) {
+      globalData = json;
+      lastSyncTime = new Date();
+      renderAll(json);
+      const timeStr = lastSyncTime.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
+      const clientsOk = json.clients.filter(c => c.hasData).length;
+      const clientsErr = json.clients.filter(c => c.error).length;
+      let syncMsg = `✅ Sincronizado ${timeStr} — ${clientsOk} planilha(s) lidas`;
+      if (clientsErr > 0) syncMsg += ` · ⚠️ ${clientsErr} erro(s)`;
+      document.getElementById('lastUpdated').textContent = syncMsg;
+    } else {
+      throw new Error(json.error || 'Resposta inesperada do Apps Script');
     }
   } catch(e) {
-    console.warn('Apps Script indisponível — usando dados locais:', e.message);
-    document.getElementById('lastUpdated').textContent = 'Dados locais (reunião 27/11)';
+    console.error('Erro ao carregar Apps Script:', e.message);
+    document.getElementById('lastUpdated').textContent = '❌ Erro ao carregar planilhas: ' + e.message;
+    renderAll(null);
   }
 
   btn.classList.remove('spinning');
@@ -801,24 +793,27 @@ function renderAlerts(data) {
   const strip = document.getElementById('alertStrip');
   const alerts = [];
 
-  // From meeting notes — always show
-  alerts.push({ cls:'red', text:'Miguel: aprovação obrigatória antes de postar' });
-  alerts.push({ cls:'red', text:'Onpod: 10 dias sem postagem — urgente' });
-  alerts.push({ cls:'yellow', text:'Lake House: S5 cancelado, organizar S19+' });
-  alerts.push({ cls:'yellow', text:'Daniel Marques: atrasos recorrentes — realocar' });
-  alerts.push({ cls:'blue', text:'Flávia: centralizar controle de conta no doc padrão' });
-  alerts.push({ cls:'blue', text:'Trial: integrar contagem de trials às planilhas' });
+  if (!data || !data.clients) {
+    alerts.push({ cls:'blue', text: 'Aguardando dados das planilhas…' });
+  } else {
+    const clients = data.clients;
 
-  if (data) {
-    // Count blocked in next 30 days
-    const bloq = data.filter(r => {
-      const d = parseDate(r.postingDate);
-      const diff = daysFromToday(d);
-      if (diff === null || diff > 30) return false;
-      const status = (r.status || r.postingStatus || '').toLowerCase();
-      return status.includes('bloc') || status.includes('bloq');
-    }).length;
-    if (bloq > 0) alerts.push({ cls:'red', text: `${bloq} vídeo(s) bloqueado(s) nos próximos 30 dias` });
+    // Check clients with zero posts
+    clients.filter(c => c.hasData && c.metrics && c.metrics.postado === 0 && CLIENT_META[c.name] && CLIENT_META[c.name].contrato > 0)
+      .forEach(c => alerts.push({ cls:'red', text: `${c.name}: nenhuma postagem registrada no mês` }));
+
+    // Check clients with large edit queues
+    clients.filter(c => c.hasData && c.metrics && (c.metrics.em_edicao + (c.metrics.roteiro||0)) > 5)
+      .forEach(c => alerts.push({ cls:'yellow', text: `${c.name}: ${c.metrics.em_edicao + (c.metrics.roteiro||0)} vídeos em edição/roteiro` }));
+
+    // Check clients with errors
+    clients.filter(c => c.error)
+      .forEach(c => alerts.push({ cls:'yellow', text: `${c.name}: erro ao ler planilha — ${c.error}` }));
+
+    // Static alerts for known issues (manual, update as needed)
+    if (CLIENT_META['Theagentmiguel']) alerts.push({ cls:'red', text:'Theagentmiguel: aprovação obrigatória antes de qualquer postagem' });
+
+    if (alerts.length === 0) alerts.push({ cls:'blue', text: 'Todos os clientes com dados atualizados das planilhas ✓' });
   }
 
   strip.innerHTML = alerts.map(a =>
@@ -830,25 +825,29 @@ function renderAlerts(data) {
 function renderKPIs(data) {
   const row = document.getElementById('kpiRow');
 
-  // From sheets
-  let totalVids = 0, pendEdit = 0, pendApproval = 0, pendPost = 0;
-  if (data) {
-    data.forEach(r => {
-      totalVids++;
-      const st = (r.status || r.postingStatus || '').toLowerCase();
-      if (st.includes('edit')) pendEdit++;
-      else if (st.includes('aprov') || st.includes('rev')) pendApproval++;
-      else if (st.includes('agenda') || st.includes('sched')) pendPost++;
+  // Aggregate metrics from API response
+  let totalPostado = 0, totalEmEdicao = 0, totalAguardAprov = 0, totalProntos = 0;
+  let clientesComDados = 0;
+
+  if (data && data.clients) {
+    data.clients.forEach(c => {
+      if (!c.hasData) return;
+      clientesComDados++;
+      const m = c.metrics || {};
+      totalPostado   += (m.postado   || 0);
+      totalEmEdicao  += (m.em_edicao || 0) + (m.roteiro || 0) + (m.filmado || 0);
+      totalAguardAprov += (m.aprovado || 0);
+      totalProntos   += (m.a_gravar  || 0);
     });
   }
 
   const kpis = [
-    { label: 'Clientes Ativos', val: '8', sub: 'MB Tax, DZAP, WeWrapIt…', cls: '' },
-    { label: 'Em Edição', val: pendEdit || FILA_DATA.filter(f=>f.status==='edit').length, sub: 'aguardando editor', cls: 'yellow' },
-    { label: 'Aguard. Aprovação', val: pendApproval || FILA_DATA.filter(f=>f.status==='rev').length, sub: 'cliente ou gestora', cls: 'orange' },
-    { label: 'Prontos p/ Postar', val: pendPost || FILA_DATA.filter(f=>f.status==='aprovado').length, sub: 'aprovados', cls: 'green' },
-    { label: 'Gestoras', val: '3', sub: 'Moni, Flávia + 1', cls: '' },
-    { label: 'Editores', val: '4', sub: 'Alan, Anne, Marcele, Daniel', cls: '' },
+    { label: 'Clientes Ativos', val: data ? (data.clients || []).filter(c=>c.hasData).length : '—', sub: 'planilhas lidas', cls: '' },
+    { label: 'Postados (mês)', val: data ? totalPostado : '—', sub: 'nas planilhas', cls: 'green' },
+    { label: 'Em Edição', val: data ? totalEmEdicao : '—', sub: 'aguardando editor', cls: 'yellow' },
+    { label: 'Aguard. Aprovação', val: data ? totalAguardAprov : '—', sub: 'cliente ou gestora', cls: 'orange' },
+    { label: 'A Gravar', val: data ? totalProntos : '—', sub: 'roteiro aprovado', cls: 'blue' },
+    { label: 'Fonte', val: data ? '📊' : '⏳', sub: data ? 'Planilhas Google' : 'Carregando…', cls: '' },
   ];
 
   row.innerHTML = kpis.map(k => `
@@ -866,7 +865,8 @@ function renderClientCards(data) {
   const clients = buildClientStats(data);
 
   grid.innerHTML = clients.map(c => {
-    const pct = Math.min(100, Math.round((c.posted / (c.contrato || 20)) * 100));
+    const postedNum = typeof c.posted === 'number' ? c.posted : 0;
+    const pct = c.hasData && c.contrato > 0 ? Math.min(100, Math.round((postedNum / c.contrato) * 100)) : 0;
     const pctColor = pct >= 80 ? 'var(--green)' : pct >= 50 ? 'var(--yellow)' : 'var(--red)';
     const statusCls = c.status;
     const statusText = { ok:'Em dia', warn:'Atenção', crit:'Crítico', trans:'Transição', info:'Normal' }[c.status] || 'Normal';
@@ -907,49 +907,58 @@ function renderClientCards(data) {
 }
 
 function buildClientStats(data) {
-  const clients = Object.entries(CLIENT_META).map(([name, meta]) => {
-    const rows = data ? data.filter(r => matchClient(r.client, name)) : [];
-    const posted = rows.filter(r => {
-      const st = (r.status || r.postingStatus || '').toLowerCase();
-      return st.includes('post') || st.includes('publi');
-    }).length;
-    const pendEdit = rows.filter(r => {
-      const st = (r.status || r.postingStatus || '').toLowerCase();
-      return st.includes('edit');
-    }).length;
-    const pendApproval = rows.filter(r => {
-      const st = (r.status || r.postingStatus || '').toLowerCase();
-      return st.includes('aprov') || st.includes('rev');
-    }).length;
+  // Build from API data (data = {success, timestamp, clients:[...]})
+  const apiClients = (data && data.clients) ? data.clients : [];
 
-    // Status from meeting notes
+  return Object.entries(CLIENT_META).map(([name, meta]) => {
+    // Find corresponding client from API
+    const apiClient = apiClients.find(c =>
+      c.name.toLowerCase() === name.toLowerCase() ||
+      c.name.toLowerCase().includes(name.toLowerCase()) ||
+      name.toLowerCase().includes(c.name.toLowerCase())
+    );
+
+    const m = apiClient ? (apiClient.metrics || {}) : {};
+    const hasData = apiClient && apiClient.hasData;
+
+    const posted      = hasData ? (m.postado   || 0) : null;
+    const pendEdit    = hasData ? ((m.em_edicao || 0) + (m.roteiro || 0) + (m.filmado || 0)) : null;
+    const pendApproval = hasData ? (m.aprovado  || 0) : null;
+    const totalVids   = hasData ? (m.total      || 0) : null;
+
+    // Determine status from real data
     let status = 'info';
     let issues = [];
-    if (name === 'Theagentmiguel') {
-      status = 'crit';
-      issues = ['Aprovação obrigatória de TUDO antes de postar', 'Senha Instagram incorreta — aguardando reset', 'Cronograma atrasado — postar diariamente'];
-    } else if (name === 'Onpod') {
-      status = 'crit';
-      issues = ['10 dias sem postagem no feed', 'Apenas 2 vídeos aprovados pelo cliente', 'Fila de edição acumulada'];
-    } else if (name === 'Lakehouse') {
-      status = 'warn';
-      issues = ['S5 cancelado pelo cliente', 'Arquivos S19+ precisam organização no Drive', 'Marcele lenta nos ajustes solicitados'];
-    } else if (['MB Tax', 'DZAP', 'WeWrapIt'].includes(name)) {
-      status = 'ok';
+
+    if (!hasData) {
+      status = 'info';
+      issues = apiClient ? ['Erro ao ler planilha: ' + (apiClient.error || 'desconhecido')] : ['Planilha não conectada'];
+    } else {
+      const pct = meta.contrato > 0 ? Math.round((posted / meta.contrato) * 100) : 0;
+      if (pct >= 80) status = 'ok';
+      else if (pct >= 40) status = 'warn';
+      else status = 'crit';
+
+      if (pendEdit > 5) issues.push(`${pendEdit} vídeo(s) em edição/roteiro`);
+      if (pendApproval > 3) issues.push(`${pendApproval} aguardando aprovação`);
+      if (posted === 0 && meta.contrato > 0) issues.push('Nenhuma postagem registrada no mês');
     }
 
-    if (meta.gestora) status = status === 'info' ? 'trans' : status;
+    // Destaque from meta overrides status
+    if (meta.destaque && meta.destaque.includes('⚠️')) {
+      issues.unshift(meta.destaque.replace('⚠️ ', ''));
+    }
 
     return {
       name, color: meta.color, contrato: meta.contrato,
       gestora: meta.gestora, destaque: meta.destaque,
-      posted: posted || (name === 'Lakehouse' ? 14 : name === 'Theagentmiguel' ? 3 : name === 'Onpod' ? 4 : 10),
-      pendEdit: pendEdit || (name === 'Theagentmiguel' ? 6 : name === 'Onpod' ? 8 : 2),
-      pendApproval: pendApproval || (name === 'Theagentmiguel' ? 4 : name === 'Onpod' ? 2 : 1),
+      posted: posted !== null ? posted : '—',
+      pendEdit: pendEdit !== null ? pendEdit : '—',
+      pendApproval: pendApproval !== null ? pendApproval : '—',
+      hasData, sheetName: apiClient ? apiClient.sheetName : null,
       status, issues
     };
   });
-  return clients;
 }
 
 function matchClient(field, name) {
@@ -966,7 +975,8 @@ function renderClientDetail(data) {
 
   div.innerHTML = clients.map(c => {
     const filaClient = FILA_DATA.filter(f => matchClient(f.client, c.name));
-    const pct = Math.min(100, Math.round((c.posted / (c.contrato||20)) * 100));
+    const postedNum = typeof c.posted === 'number' ? c.posted : 0;
+    const pct = c.hasData && c.contrato > 0 ? Math.min(100, Math.round((postedNum / c.contrato) * 100)) : 0;
     const pctColor = pct >= 80 ? 'var(--green)' : pct >= 50 ? 'var(--yellow)' : 'var(--red)';
 
     return `
@@ -1094,14 +1104,21 @@ function renderProximas(data) {
     }
   });
 
-  // From sheets
-  if (data) {
-    data.forEach(r => {
-      const d = parseDate(r.postingDate);
-      const diff = daysFromToday(d);
-      if (diff !== null && diff <= 7 && diff >= -1) {
-        rows.push({ client: r.client, title: (r.script||r.title||'').substring(0,30), tipo: 'Postagem', data: fmt(d), status: diff < 0 ? 'crit' : 'warn' });
-      }
+  // From API: recent posts from each client
+  if (data && data.clients) {
+    data.clients.forEach(client => {
+      if (!client.recentPosts) return;
+      client.recentPosts.forEach(post => {
+        const d = parseDate(post.date);
+        const diff = daysFromToday(d);
+        if (diff !== null && diff <= 7 && diff >= -1) {
+          const statusNorm = (post.status || '').toLowerCase();
+          const isPosted = statusNorm === 'postado';
+          if (!isPosted) {
+            rows.push({ client: client.name, title: (post.title||'').substring(0,30), tipo: 'Postagem', data: fmt(d), status: diff < 0 ? 'crit' : 'warn' });
+          }
+        }
+      });
     });
   }
 
