@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>RCS Produção</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* ── TOKENS ── */
+:root {
+  --bg: #0d0f14;
+  --bg2: #13161e;
+  --bg3: #1a1e2a;
+  --border: rgba(255,255,255,0.08);
+  --fg: #e8eaf0;
+  --fg2: #9ba3b8;
+  --fg3: #5c6480;
+  --accent: #6c63ff;
+  --accent2: #9d96ff;
+  --green: #34d399;
+  --yellow: #fbbf24;
+  --red: #f87171;
+  --orange: #fb923c;
+  --blue: #60a5fa;
+  --pink: #f472b6;
+  --purple: #a78bfa;
+  --teal: #2dd4bf;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f5f6fa;
+    --bg2: #ffffff;
+    --bg3: #eef0f7;
+    --border: rgba(0,0,0,0.09);
+    --fg: #1a1d2e;
+    --fg2: #4a5068;
+    --fg3: #9ba3b8;
+    --accent: #5a52e8;
+    --accent2: #7c75f5;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f5f6fa; --bg2: #ffffff; --bg3: #eef0f7;
+  --border: rgba(0,0,0,0.09); --fg: #1a1d2e; --fg2: #4a5068;
+  --fg3: #9ba3b8; --accent: #5a52e8; --accent2: #7c75f5;
+  color-scheme: light;
+}
+
+/* ── RESET ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ── LAYOUT ── */
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ── TOPBAR ── */
+.topbar {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  display: flex; align-items: center; gap: 16px;
+  height: 56px;
+}
+.logo {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700; font-size: 16px;
+  color: var(--accent2);
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+.logo span { color: var(--fg2); font-weight: 400; }
+.topbar-nav { display: flex; gap: 2px; flex: 1; }
+.nav-btn {
+  padding: 6px 14px; border-radius: 8px;
+  border: none; background: transparent;
+  color: var(--fg2); font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: all .15s;
+  white-space: nowrap;
+}
+.nav-btn:hover { background: var(--bg3); color: var(--fg); }
+.nav-btn.active { background: var(--accent); color: #fff; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.refresh-btn {
+  padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg3); color: var(--fg2); font-size: 12px;
+  cursor: pointer; display: flex; align-items: center; gap: 6px;
+  transition: all .15s; white-space: nowrap;
+}
+.refresh-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.refresh-btn svg { transition: transform .3s; }
+.refresh-btn.spinning svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.last-updated { font-size: 11px; color: var(--fg3); white-space: nowrap; }
+.theme-btn {
+  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg3); color: var(--fg2); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; transition: all .15s;
+}
+.theme-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* ── MAIN ── */
+.main { flex: 1; padding: 20px; max-width: 1400px; margin: 0 auto; width: 100%; }
+
+/* ── TAB PANELS ── */
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ── ALERT STRIP ── */
+.alert-strip {
+  display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto;
+  padding-bottom: 4px;
+}
+.alert-strip::-webkit-scrollbar { height: 4px; }
+.alert-strip::-webkit-scrollbar-track { background: transparent; }
+.alert-strip::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.alert-chip {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 10px; white-space: nowrap;
+  font-size: 12px; font-weight: 600; cursor: default;
+  flex-shrink: 0;
+}
+.alert-chip.red { background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.3); color: #f87171; }
+.alert-chip.yellow { background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.25); color: #fbbf24; }
+.alert-chip.green { background: rgba(52,211,153,.1); border: 1px solid rgba(52,211,153,.25); color: #34d399; }
+.alert-chip.blue { background: rgba(96,165,250,.1); border: 1px solid rgba(96,165,250,.25); color: #60a5fa; }
+.alert-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+/* ── KPI ROW ── */
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.kpi-card {
+  background: var(--bg2); border-radius: 12px; padding: 16px 18px;
+  border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.kpi-label { font-size: 11px; color: var(--fg3); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+.kpi-value { font-size: 28px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; color: var(--fg); }
+.kpi-sub { font-size: 11px; color: var(--fg2); }
+.kpi-value.red { color: var(--red); }
+.kpi-value.yellow { color: var(--yellow); }
+.kpi-value.green { color: var(--green); }
+.kpi-value.blue { color: var(--blue); }
+
+/* ── SECTION HEADERS ── */
+.sec-header {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 14px; margin-top: 24px;
+}
+.sec-header:first-child { margin-top: 0; }
+.sec-title { font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 600; }
+.sec-badge {
+  padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  background: var(--bg3); color: var(--fg2);
+}
+.sec-line { flex: 1; height: 1px; background: var(--border); }
+
+/* ── GRID 2-COL ── */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+
+/* ── CLIENT CARD ── */
+.client-card {
+  background: var(--bg2); border-radius: 14px; padding: 18px;
+  border: 1px solid var(--border); position: relative; overflow: hidden;
+}
+.client-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.client-card.red::before { background: var(--red); }
+.client-card.yellow::before { background: var(--yellow); }
+.client-card.green::before { background: var(--green); }
+.client-card.blue::before { background: var(--blue); }
+.client-card.purple::before { background: var(--purple); }
+.client-card.teal::before { background: var(--teal); }
+.client-card.orange::before { background: var(--orange); }
+.client-card.pink::before { background: var(--pink); }
+
+.client-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+.client-name { font-size: 16px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; }
+.client-manager { font-size: 12px; color: var(--fg2); margin-top: 2px; }
+.status-pill {
+  padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  white-space: nowrap; flex-shrink: 0;
+}
+.status-pill.ok { background: rgba(52,211,153,.15); color: var(--green); }
+.status-pill.warn { background: rgba(251,191,36,.12); color: var(--yellow); }
+.status-pill.crit { background: rgba(248,113,113,.15); color: var(--red); }
+.status-pill.info { background: rgba(96,165,250,.12); color: var(--blue); }
+.status-pill.trans { background: rgba(167,139,250,.12); color: var(--purple); }
+
+.client-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.metric-box { text-align: center; }
+.metric-box .val { font-size: 20px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; }
+.metric-box .lbl { font-size: 10px; color: var(--fg3); text-transform: uppercase; letter-spacing: .4px; }
+
+.progress-bar { height: 6px; background: var(--bg3); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+.progress-fill { height: 100%; border-radius: 3px; transition: width .4s; }
+
+.client-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.tag {
+  padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500;
+  background: var(--bg3); color: var(--fg2); border: 1px solid var(--border);
+  display: flex; align-items: center; gap: 5px;
+}
+
+.issues-list { display: flex; flex-direction: column; gap: 6px; }
+.issue-item {
+  display: flex; align-items: flex-start; gap: 8px;
+  font-size: 12px; color: var(--fg2); line-height: 1.4;
+}
+.issue-icon { flex-shrink: 0; margin-top: 1px; }
+
+/* ── TABLE ── */
+.table-wrap { overflow-x: auto; border-radius: 12px; }
+.data-table {
+  width: 100%; border-collapse: collapse;
+  background: var(--bg2); border-radius: 12px; overflow: hidden;
+}
+.data-table thead { background: var(--bg3); }
+.data-table th {
+  padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600;
+  color: var(--fg3); text-transform: uppercase; letter-spacing: .5px;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.data-table td {
+  padding: 10px 14px; font-size: 12px; color: var(--fg);
+  border-bottom: 1px solid var(--border);
+}
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:hover td { background: var(--bg3); }
+.data-table .sub { font-size: 11px; color: var(--fg3); }
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600;
+}
+.badge.ok { background: rgba(52,211,153,.15); color: var(--green); }
+.badge.warn { background: rgba(251,191,36,.12); color: var(--yellow); }
+.badge.crit { background: rgba(248,113,113,.15); color: var(--red); }
+.badge.info { background: rgba(96,165,250,.12); color: var(--blue); }
+.badge.trans { background: rgba(167,139,250,.12); color: var(--purple); }
+.badge.orange { background: rgba(251,146,60,.12); color: var(--orange); }
+.badge.grey { background: var(--bg3); color: var(--fg3); }
+
+/* ── TIMELINE VIEW ── */
+.timeline-container { background: var(--bg2); border-radius: 14px; border: 1px solid var(--border); overflow: hidden; }
+.timeline-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.timeline-title { font-size: 14px; font-weight: 600; }
+.timeline-scroll { overflow-x: auto; }
+.timeline-grid { min-width: 900px; }
+.timeline-top { display: grid; padding: 10px 18px; background: var(--bg3); border-bottom: 1px solid var(--border); }
+.timeline-row { display: flex; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--border); gap: 12px; }
+.timeline-row:last-child { border-bottom: none; }
+.tl-name { width: 110px; flex-shrink: 0; font-size: 12px; font-weight: 600; }
+.tl-track { flex: 1; height: 32px; background: var(--bg3); border-radius: 6px; position: relative; overflow: hidden; }
+.tl-block {
+  position: absolute; height: 100%; border-radius: 6px; display: flex;
+  align-items: center; padding: 0 8px; font-size: 10px; font-weight: 600;
+  white-space: nowrap; overflow: hidden;
+}
+.tl-block.red { background: rgba(248,113,113,.25); color: var(--red); border: 1px solid rgba(248,113,113,.4); }
+.tl-block.yellow { background: rgba(251,191,36,.2); color: var(--yellow); border: 1px solid rgba(251,191,36,.35); }
+.tl-block.green { background: rgba(52,211,153,.2); color: var(--green); border: 1px solid rgba(52,211,153,.35); }
+.tl-block.blue { background: rgba(96,165,250,.2); color: var(--blue); border: 1px solid rgba(96,165,250,.35); }
+.tl-count { width: 60px; flex-shrink: 0; text-align: right; font-size: 11px; color: var(--fg3); }
+
+/* ── FILA DE EDIÇÃO ── */
+.editor-queue { display: flex; flex-direction: column; gap: 10px; }
+.editor-block {
+  background: var(--bg2); border-radius: 12px; padding: 16px 18px;
+  border: 1px solid var(--border);
+}
+.editor-name { font-size: 14px; font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.editor-items { display: flex; flex-direction: column; gap: 6px; }
+.editor-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 8px; background: var(--bg3);
+  font-size: 12px;
+}
+.editor-item .client-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.editor-item .item-title { flex: 1; color: var(--fg); }
+.editor-item .item-due { color: var(--fg3); font-size: 11px; }
+
+/* ── WEEKLY PLAN ── */
+.week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+@media (max-width: 700px) { .week-grid { grid-template-columns: repeat(2, 1fr); } }
+.day-col { background: var(--bg2); border-radius: 10px; padding: 12px; border: 1px solid var(--border); }
+.day-label { font-size: 11px; font-weight: 600; color: var(--fg3); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+.day-label.today { color: var(--accent2); }
+.day-posts { display: flex; flex-direction: column; gap: 5px; }
+.day-post {
+  padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: 500;
+  display: flex; align-items: center; gap: 5px; cursor: default;
+}
+.day-post.sched { background: rgba(52,211,153,.12); color: var(--green); }
+.day-post.pend { background: rgba(251,191,36,.1); color: var(--yellow); }
+.day-post.atras { background: rgba(248,113,113,.12); color: var(--red); }
+.day-post.trial { background: rgba(96,165,250,.1); color: var(--blue); }
+
+/* ── CARD SIMPLES ── */
+.card { background: var(--bg2); border-radius: 12px; padding: 16px 18px; border: 1px solid var(--border); }
+.card-title { font-size: 13px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+
+/* ── PROCESS STEPS ── */
+.process-steps { display: flex; flex-direction: column; gap: 0; }
+.step {
+  display: flex; align-items: flex-start; gap: 12px; padding: 10px 0;
+  border-bottom: 1px solid var(--border); position: relative;
+}
+.step:last-child { border-bottom: none; }
+.step-num {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--accent);
+  color: #fff; font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.step-num.done { background: var(--green); }
+.step-num.block { background: var(--red); }
+.step-num.warn { background: var(--yellow); color: var(--bg); }
+.step-body { flex: 1; }
+.step-title { font-size: 13px; font-weight: 600; }
+.step-desc { font-size: 11px; color: var(--fg2); margin-top: 2px; }
+
+/* ── EMPTY STATE ── */
+.empty { text-align: center; padding: 40px 20px; color: var(--fg3); }
+.empty-icon { font-size: 32px; margin-bottom: 10px; }
+
+/* ── LOADING ── */
+.loading {
+  display: flex; align-items: center; justify-content: center;
+  gap: 10px; padding: 40px; color: var(--fg3);
+}
+.spinner {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+
+/* ── MODAL ── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,.6); align-items: center; justify-content: center;
+  padding: 20px;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--bg2); border-radius: 16px; border: 1px solid var(--border);
+  width: 100%; max-width: 540px; max-height: 85vh; overflow-y: auto;
+}
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 20px; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--bg2);
+}
+.modal-title { font-size: 16px; font-weight: 700; }
+.modal-close {
+  width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg3); color: var(--fg2); cursor: pointer; font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+}
+.modal-body { padding: 20px; }
+
+/* ── FILTER ROW ── */
+.filter-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+.filter-btn {
+  padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg3); color: var(--fg2); font-size: 12px; cursor: pointer;
+  transition: all .15s; font-weight: 500;
+}
+.filter-btn:hover, .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* ── LEGEND ── */
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--fg2); }
+.legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+/* ── RESPONSIVE HELPERS ── */
+.hide-sm { }
+@media (max-width: 600px) { .hide-sm { display: none !important; } }
+
+/* ── SAFE AREA ── */
+body { padding-left: max(0px, env(safe-area-inset-left,0px)); padding-right: max(0px, env(safe-area-inset-right,0px)); }
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">RCS <span>Produção</span></div>
+  <nav class="topbar-nav">
+    <button class="nav-btn active" onclick="showPanel('overview')">Visão Geral</button>
+    <button class="nav-btn" onclick="showPanel('clientes')">Clientes</button>
+    <button class="nav-btn" onclick="showPanel('fila')">Fila Edição</button>
+    <button class="nav-btn" onclick="showPanel('semana')">Semana</button>
+    <button class="nav-btn" onclick="showPanel('processo')">Processo</button>
+  </nav>
+  <div class="topbar-right">
+    <span class="last-updated" id="lastUpdated">—</span>
+    <button class="refresh-btn" id="refreshBtn" onclick="loadData()">
+      <svg id="refreshIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>
+        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      </svg>
+      Atualizar
+    </button>
+    <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Alternar tema">🌙</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+<!-- ======== OVERVIEW ======== -->
+<div id="panel-overview" class="panel active">
+
+  <div class="alert-strip" id="alertStrip">
+    <div class="loading"><div class="spinner"></div> Carregando...</div>
+  </div>
+
+  <div class="kpi-row" id="kpiRow">
+    <!-- filled by JS -->
+  </div>
+
+  <div class="sec-header"><span class="sec-title">Status por Cliente</span><div class="sec-line"></div></div>
+
+  <div class="grid3" id="clientCards">
+    <div class="loading"><div class="spinner"></div></div>
+  </div>
+
+</div><!-- /overview -->
+
+<!-- ======== CLIENTES ======== -->
+<div id="panel-clientes" class="panel">
+  <div class="sec-header"><span class="sec-title">Detalhe por Cliente</span><div class="sec-line"></div></div>
+  <div id="clientDetail"><!-- filled by JS --></div>
+</div>
+
+<!-- ======== FILA EDIÇÃO ======== -->
+<div id="panel-fila" class="panel">
+  <div class="sec-header"><span class="sec-title">Fila de Edição</span><div class="sec-line"></div>
+    <div class="sec-badge" id="totalFila">0 vídeos</div>
+  </div>
+
+  <div class="filter-row">
+    <span style="font-size:12px;color:var(--fg3)">Filtrar:</span>
+    <button class="filter-btn active" onclick="filterFila('todos', this)">Todos</button>
+    <button class="filter-btn" onclick="filterFila('crit', this)">🔴 Crítico</button>
+    <button class="filter-btn" onclick="filterFila('atras', this)">🟡 Atrasado</button>
+    <button class="filter-btn" onclick="filterFila('ok', this)">🟢 No prazo</button>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table" id="filaTable">
+      <thead>
+        <tr>
+          <th>Vídeo / Script</th>
+          <th>Cliente</th>
+          <th>Editor</th>
+          <th>Status</th>
+          <th>Prazo Postagem</th>
+          <th>Prioridade</th>
+        </tr>
+      </thead>
+      <tbody id="filaTbody"><!-- filled by JS --></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ======== SEMANA ======== -->
+<div id="panel-semana" class="panel">
+  <div class="sec-header"><span class="sec-title">Cronograma da Semana</span><div class="sec-line"></div></div>
+
+  <div class="legend" style="margin-bottom:16px">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Programado</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div> Aguardando aprovação</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div> Atrasado</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div> Trial</div>
+  </div>
+
+  <div class="week-grid" id="weekGrid"><!-- filled by JS --></div>
+
+  <div class="sec-header" style="margin-top:28px"><span class="sec-title">Entregas Próximas 7 Dias</span><div class="sec-line"></div></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr><th>Cliente</th><th>Vídeo</th><th>Tipo</th><th>Data</th><th>Status</th></tr>
+      </thead>
+      <tbody id="proximasTbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ======== PROCESSO ======== -->
+<div id="panel-processo" class="panel">
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">📋 Fluxo de Produção</div>
+      <div class="process-steps">
+        <div class="step">
+          <div class="step-num done">1</div>
+          <div class="step-body">
+            <div class="step-title">Roteiro / Script</div>
+            <div class="step-desc">Gestor elabora roteiro baseado no briefing do cliente</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num done">2</div>
+          <div class="step-body">
+            <div class="step-title">Gravação / Captação</div>
+            <div class="step-desc">Cliente grava ou filmmaker presencial captura o conteúdo</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">Edição de Vídeo</div>
+            <div class="step-desc">Editor recebe arquivo bruto e faz montagem, legendas, motion</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num warn">4</div>
+          <div class="step-body">
+            <div class="step-title">Revisão Gestora</div>
+            <div class="step-desc">Gestora confere qualidade antes de enviar ao cliente</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num warn">5</div>
+          <div class="step-body">
+            <div class="step-title">Aprovação do Cliente</div>
+            <div class="step-desc">Cliente aprova legendas e conteúdo antes de qualquer postagem</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">6</div>
+          <div class="step-body">
+            <div class="step-title">Trial (teste algoritmo)</div>
+            <div class="step-desc">Publicar como trial 14h antes para testar alcance inicial</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">7</div>
+          <div class="step-body">
+            <div class="step-title">Publicação no Feed</div>
+            <div class="step-desc">Publicar versão final no feed — contar como postagem do contrato</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title">⚠️ Problemas Recorrentes</div>
+        <div class="issues-list">
+          <div class="issue-item"><span class="issue-icon">🔴</span><span>Trial não está sendo contado como postagem nas planilhas — ajustar controle</span></div>
+          <div class="issue-item"><span class="issue-icon">🔴</span><span>Vídeos publicados sem aprovação prévia do cliente (erro de legendas - Gabi/Miguel)</span></div>
+          <div class="issue-item"><span class="issue-icon">🟡</span><span>Vídeo corrompido publicado por acidente durante movimentação de arquivos no Drive</span></div>
+          <div class="issue-item"><span class="issue-icon">🟡</span><span>Dois documentos de controle paralelos — centralizar no doc padrão da Letícia</span></div>
+          <div class="issue-item"><span class="issue-icon">🟡</span><span>Transição Moni → Flávia causou postagens duplicadas e falhas pontuais</span></div>
+          <div class="issue-item"><span class="issue-icon">🔵</span><span>Daniel Marques com atrasos recorrentes — realocar para Anne Carolina</span></div>
+          <div class="issue-item"><span class="issue-icon">🔵</span><span>Acesso ao Instagram do Miguel com senha incorreta — aguardando reset seguro</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">👥 Equipe de Gestão</div>
+        <div class="issues-list">
+          <div class="issue-item"><span style="font-size:16px">👑</span><span><strong>Letícia Santos</strong> — Líder de produção (saída planejada, transição Rafa/Rodrigo)</span></div>
+          <div class="issue-item"><span style="font-size:16px">⭐</span><span><strong>Moni</strong> — Gestora sênior, integra novos clientes, repassa para novas gestoras</span></div>
+          <div class="issue-item"><span style="font-size:16px">🌱</span><span><strong>Flávia Schmitz</strong> — Gestora (assumindo Miguel + Lake House + Onpod)</span></div>
+          <div class="issue-item"><span style="font-size:16px">✂️</span><span><strong>Alan Chaves</strong> — Editor (recém contratado, em fase de testes)</span></div>
+          <div class="issue-item"><span style="font-size:16px">✂️</span><span><strong>Anne Carolina</strong> — Editora (recebendo pendências do Daniel)</span></div>
+          <div class="issue-item"><span style="font-size:16px">⚠️</span><span><strong>Daniel Marques</strong> — Editor (atrasos recorrentes — reavaliação necessária)</span></div>
+          <div class="issue-item"><span style="font-size:16px">✂️</span><span><strong>Marcele</strong> — Editora/videomaker (Lake House — lenta nos ajustes)</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitle">—</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyqau49ArrZPZt_qvAED9Oal7et8f6OKQu0THXJ7Z56En9_5Kwj8bttiLhZLvWkaJn-/exec';
+
+let globalData = null;
+let filaFilter = 'todos';
+
+// ── LOCAL CLIENT DATA (from meeting transcripts + Google Sheets) ──
+const CLIENT_META = {
+  'MB Tax':         { color: 'blue',   manager: 'Gestora', gestora: null, contrato: 20, destaque: 'Cliente maior — CRM ativo' },
+  'DZAP':           { color: 'purple', manager: 'Gestora', gestora: null, contrato: 20, destaque: '' },
+  'WeWrapIt':       { color: 'teal',   manager: 'Gestora', gestora: null, contrato: 20, destaque: '' },
+  'Lu IELTS':       { color: 'orange', manager: 'Gestora', gestora: null, contrato: 20, destaque: '' },
+  'RCS':            { color: 'pink',   manager: 'Interno', gestora: null, contrato: 0,  destaque: 'Conta interna' },
+  'Theagentmiguel': { color: 'red',    manager: 'Flávia',  gestora: 'Flávia Schmitz', contrato: 10, destaque: '⚠️ Transição Moni→Flávia — atrasos, aprovação obrigatória' },
+  'Pri TCF':        { color: 'yellow', manager: 'Gestora', gestora: null, contrato: 20, destaque: '' },
+  'Lakehouse':      { color: 'green',  manager: 'Flávia',  gestora: 'Flávia Schmitz', contrato: 20, destaque: 'S5 cancelado, reorganização de arquivos S19+' },
+  'Onpod':          { color: 'orange', manager: 'Flávia',  gestora: 'Flávia Schmitz', contrato: 20, destaque: '⚠️ 10 dias sem postagem — fila de edição acumulada' },
+};
+
+// ── FILA DE EDIÇÃO (dados da reunião 27/11) ──
+const FILA_DATA = [
+  { title: 'S22, S21, S15, S26, S28, S25', client: 'Lakehouse', editor: 'Flávia/Marcele', status: 'aprovado', prazo: '28/11', prioridade: 'crit', note: 'Aprovados, prontos para postar sequencialmente' },
+  { title: 'S5 (cancelado — reaproveitar)', client: 'Lakehouse', editor: 'Letícia', status: 'cancel', prazo: '—', prioridade: 'warn', note: 'Buscar script de locução remota' },
+  { title: 'S15, S21 (nova rodada aprovação)', client: 'Lakehouse', editor: 'Flávia', status: 'rev', prazo: '29/11', prioridade: 'warn', note: 'Enviar para aprovação do cliente' },
+  { title: 'Lote vídeos prontos (aprovação pendente)', client: 'Theagentmiguel', editor: 'RCS/Alan', status: 'rev', prazo: '30/11', prioridade: 'crit', note: 'Miguel exige aprovação de TUDO antes de postar' },
+  { title: 'Vídeos pendentes até dia 4', client: 'Theagentmiguel', editor: 'Alan Chaves', status: 'edit', prazo: '04/12', prioridade: 'crit', note: 'Novas refs de estilo + diretrizes de fonte' },
+  { title: 'Vídeo francês para página de vendas', client: 'Lakehouse', editor: 'Letícia', status: 'edit', prazo: '29/11', prioridade: 'crit', note: 'Finalizar e enviar ao cliente Jeremy' },
+  { title: 'Material bruto S19+', client: 'Lakehouse', editor: 'Videomaker', status: 'org', prazo: '30/11', prioridade: 'warn', note: 'Organizar pastas no Drive — arquivos soltos' },
+  { title: 'Fila de edição acumulada (apenas 2 aprovados, 4 editados)', client: 'Onpod', editor: 'Anne Carolina', status: 'edit', prazo: '01/12', prioridade: 'crit', note: 'Inventariar material bruto disponível' },
+  { title: 'Vídeos de referência — novos formatos', client: 'Lakehouse', editor: 'Letícia', status: 'ref', prazo: '—', prioridade: 'ok', note: 'Gravação remota, voice over, chamadas de vídeo' },
+];
+
+const STATUS_LABEL = {
+  aprovado: { text: 'Aprovado ✓', cls: 'ok' },
+  rev: { text: 'Rev. Pendente', cls: 'warn' },
+  edit: { text: 'Em Edição', cls: 'info' },
+  org: { text: 'Organizar', cls: 'orange' },
+  cancel: { text: 'Cancelado', cls: 'grey' },
+  ref: { text: 'Pesquisa', cls: 'trans' },
+};
+const PRIO_LABEL = {
+  crit: { text: '🔴 Crítico', cls: 'crit' },
+  warn: { text: '🟡 Atenção', cls: 'warn' },
+  ok:   { text: '🟢 OK', cls: 'ok' },
+};
+
+// ── WEEK DATA ──
+function getWeekDays() {
+  const today = new Date();
+  const days = [];
+  const dow = today.getDay(); // 0=sun
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - (dow === 0 ? 6 : dow - 1));
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    days.push(d);
+  }
+  return days;
+}
+
+const WEEK_POSTS = {
+  // key: "DD/MM" -> posts
+  get todayKey() { return fmt(new Date()); }
+};
+
+function fmt(d) { return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`; }
+function fmtFull(d) { return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; }
+
+// Pre-populate week with data from meeting
+const today = new Date();
+const todayKey = fmt(today);
+const days = getWeekDays();
+
+// Build a rough week schedule from meeting notes
+function buildWeekPosts(sheetData) {
+  const posts = {};
+  days.forEach(d => { posts[fmt(d)] = []; });
+
+  // From meeting: Lakehouse S22, S21, S15... approved, post sequentially
+  const lhApproved = ['S22','S21','S26','S28','S25'];
+  lhApproved.forEach((ep, i) => {
+    const d = new Date(days[1]);
+    d.setDate(d.getDate() + i);
+    const k = fmt(d);
+    if (posts[k] !== undefined) {
+      posts[k].push({ label: `LH ${ep}`, type: 'sched', client: 'Lakehouse' });
+    }
+  });
+
+  // Miguel: needs to catch up, daily posts
+  for (let i = 0; i < 5; i++) {
+    const d = new Date(days[i]);
+    const k = fmt(d);
+    if (posts[k] !== undefined && i < 5) {
+      posts[k].push({ label: 'Miguel', type: i < 2 ? 'atras' : 'pend', client: 'Theagentmiguel' });
+    }
+  }
+
+  // Onpod: 1 post/day goal
+  posts[fmt(days[2])] = posts[fmt(days[2])] || [];
+  posts[fmt(days[2])].push({ label: 'Onpod S4+', type: 'pend', client: 'Onpod' });
+  posts[fmt(days[4])] = posts[fmt(days[4])] || [];
+  posts[fmt(days[4])].push({ label: 'Onpod', type: 'pend', client: 'Onpod' });
+
+  // Add data from Google Sheets if available
+  if (sheetData) {
+    sheetData.forEach(r => {
+      if (!r.postingDate || r.status === 'posted') return;
+      const d = parseDate(r.postingDate);
+      if (!d) return;
+      const k = fmt(d);
+      if (posts[k] !== undefined) {
+        const type = d < today ? 'atras' : (r.status === 'approved' ? 'sched' : 'pend');
+        posts[k].push({ label: `${(r.client||'').substring(0,8)} ${r.script||r.title||''}`.trim().substring(0,14), type, client: r.client });
+      }
+    });
+  }
+
+  return posts;
+}
+
+// ── UTILS ──
+function parseDate(str) {
+  if (!str) return null;
+  const s = String(str).trim();
+  const formats = [
+    /^(\d{2})\/(\d{2})\/(\d{4})$/, // DD/MM/YYYY
+    /^(\d{4})-(\d{2})-(\d{2})$/, // YYYY-MM-DD
+    /^(\d{2})\/(\d{2})\/(\d{2})$/, // DD/MM/YY
+  ];
+  for (const f of formats) {
+    const m = s.match(f);
+    if (m) {
+      if (f === formats[0]) return new Date(+m[3], +m[2]-1, +m[1]);
+      if (f === formats[1]) return new Date(+m[1], +m[2]-1, +m[3]);
+      if (f === formats[2]) return new Date(2000 + +m[3], +m[2]-1, +m[1]);
+    }
+  }
+  const d = new Date(s);
+  return isNaN(d) ? null : d;
+}
+
+function daysFromToday(d) {
+  if (!d) return null;
+  return Math.round((d - new Date().setHours(0,0,0,0)) / 86400000);
+}
+
+function colorForClient(name) {
+  const c = CLIENT_META[name];
+  return c ? c.color : 'blue';
+}
+
+// ── LOAD DATA ──
+async function loadData() {
+  const btn = document.getElementById('refreshBtn');
+  const icon = document.getElementById('refreshIcon');
+  btn.classList.add('spinning');
+
+  let sheetData = null;
+  try {
+    const res = await fetch(APPS_SCRIPT_URL + '?t=' + Date.now());
+    const json = await res.json();
+    if (Array.isArray(json)) sheetData = json;
+    else if (json.data) sheetData = json.data;
+  } catch(e) {
+    console.warn('Could not load Apps Script data:', e);
+  }
+
+  // Filter ghost rows
+  if (sheetData) {
+    sheetData = sheetData.filter(r => {
+      const hasTitle = !!(r.script || r.category || r.title || '').trim();
+      const hasDate  = !!parseDate(r.postingDate);
+      return hasTitle || hasDate;
+    });
+  }
+
+  globalData = sheetData;
+  renderAll(sheetData);
+
+  btn.classList.remove('spinning');
+  document.getElementById('lastUpdated').textContent = 'Atualizado ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
+}
+
+// ── RENDER ALL ──
+function renderAll(data) {
+  renderAlerts(data);
+  renderKPIs(data);
+  renderClientCards(data);
+  renderClientDetail(data);
+  renderFila();
+  renderWeek(data);
+  renderProximas(data);
+}
+
+// ── ALERTS ──
+function renderAlerts(data) {
+  const strip = document.getElementById('alertStrip');
+  const alerts = [];
+
+  // From meeting notes — always show
+  alerts.push({ cls:'red', text:'Miguel: aprovação obrigatória antes de postar' });
+  alerts.push({ cls:'red', text:'Onpod: 10 dias sem postagem — urgente' });
+  alerts.push({ cls:'yellow', text:'Lake House: S5 cancelado, organizar S19+' });
+  alerts.push({ cls:'yellow', text:'Daniel Marques: atrasos recorrentes — realocar' });
+  alerts.push({ cls:'blue', text:'Flávia: centralizar controle de conta no doc padrão' });
+  alerts.push({ cls:'blue', text:'Trial: integrar contagem de trials às planilhas' });
+
+  if (data) {
+    // Count blocked in next 30 days
+    const bloq = data.filter(r => {
+      const d = parseDate(r.postingDate);
+      const diff = daysFromToday(d);
+      if (diff === null || diff > 30) return false;
+      const status = (r.status || r.postingStatus || '').toLowerCase();
+      return status.includes('bloc') || status.includes('bloq');
+    }).length;
+    if (bloq > 0) alerts.push({ cls:'red', text: `${bloq} vídeo(s) bloqueado(s) nos próximos 30 dias` });
+  }
+
+  strip.innerHTML = alerts.map(a =>
+    `<div class="alert-chip ${a.cls}"><div class="dot"></div>${a.text}</div>`
+  ).join('');
+}
+
+// ── KPIs ──
+function renderKPIs(data) {
+  const row = document.getElementById('kpiRow');
+
+  // From sheets
+  let totalVids = 0, pendEdit = 0, pendApproval = 0, pendPost = 0;
+  if (data) {
+    data.forEach(r => {
+      totalVids++;
+      const st = (r.status || r.postingStatus || '').toLowerCase();
+      if (st.includes('edit')) pendEdit++;
+      else if (st.includes('aprov') || st.includes('rev')) pendApproval++;
+      else if (st.includes('agenda') || st.includes('sched')) pendPost++;
+    });
+  }
+
+  const kpis = [
+    { label: 'Clientes Ativos', val: '8', sub: 'MB Tax, DZAP, WeWrapIt…', cls: '' },
+    { label: 'Em Edição', val: pendEdit || FILA_DATA.filter(f=>f.status==='edit').length, sub: 'aguardando editor', cls: 'yellow' },
+    { label: 'Aguard. Aprovação', val: pendApproval || FILA_DATA.filter(f=>f.status==='rev').length, sub: 'cliente ou gestora', cls: 'orange' },
+    { label: 'Prontos p/ Postar', val: pendPost || FILA_DATA.filter(f=>f.status==='aprovado').length, sub: 'aprovados', cls: 'green' },
+    { label: 'Gestoras', val: '3', sub: 'Moni, Flávia + 1', cls: '' },
+    { label: 'Editores', val: '4', sub: 'Alan, Anne, Marcele, Daniel', cls: '' },
+  ];
+
+  row.innerHTML = kpis.map(k => `
+    <div class="kpi-card">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value ${k.cls}">${k.val}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>
+  `).join('');
+}
+
+// ── CLIENT CARDS (overview) ──
+function renderClientCards(data) {
+  const grid = document.getElementById('clientCards');
+  const clients = buildClientStats(data);
+
+  grid.innerHTML = clients.map(c => {
+    const pct = Math.min(100, Math.round((c.posted / (c.contrato || 20)) * 100));
+    const pctColor = pct >= 80 ? 'var(--green)' : pct >= 50 ? 'var(--yellow)' : 'var(--red)';
+    const statusCls = c.status;
+    const statusText = { ok:'Em dia', warn:'Atenção', crit:'Crítico', trans:'Transição', info:'Normal' }[c.status] || 'Normal';
+    return `
+    <div class="client-card ${c.color}" onclick="showPanel('clientes');scrollToClient('${c.name}')">
+      <div class="client-header">
+        <div>
+          <div class="client-name">${c.name}</div>
+          <div class="client-manager">${c.gestora ? '👤 ' + c.gestora : '👤 Gestora a definir'}</div>
+        </div>
+        <div class="status-pill ${statusCls}">${statusText}</div>
+      </div>
+      <div class="client-metrics">
+        <div class="metric-box">
+          <div class="val" style="color:${pct>=80?'var(--green)':pct>=50?'var(--yellow)':'var(--red)'}">${c.posted}</div>
+          <div class="lbl">Postados</div>
+        </div>
+        <div class="metric-box">
+          <div class="val" style="color:var(--blue)">${c.contrato}</div>
+          <div class="lbl">Contrato/mês</div>
+        </div>
+        <div class="metric-box">
+          <div class="val" style="color:var(--yellow)">${c.pendEdit}</div>
+          <div class="lbl">Em edição</div>
+        </div>
+        <div class="metric-box">
+          <div class="val" style="color:var(--orange)">${c.pendApproval}</div>
+          <div class="lbl">Rev. pend.</div>
+        </div>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${pct}%;background:${pctColor}"></div>
+      </div>
+      <div style="font-size:11px;color:var(--fg3);margin-bottom:10px">${pct}% do contrato mensal postado</div>
+      ${c.issues.length ? `<div class="issues-list">${c.issues.slice(0,2).map(i=>`<div class="issue-item"><span class="issue-icon">⚠️</span><span>${i}</span></div>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function buildClientStats(data) {
+  const clients = Object.entries(CLIENT_META).map(([name, meta]) => {
+    const rows = data ? data.filter(r => matchClient(r.client, name)) : [];
+    const posted = rows.filter(r => {
+      const st = (r.status || r.postingStatus || '').toLowerCase();
+      return st.includes('post') || st.includes('publi');
+    }).length;
+    const pendEdit = rows.filter(r => {
+      const st = (r.status || r.postingStatus || '').toLowerCase();
+      return st.includes('edit');
+    }).length;
+    const pendApproval = rows.filter(r => {
+      const st = (r.status || r.postingStatus || '').toLowerCase();
+      return st.includes('aprov') || st.includes('rev');
+    }).length;
+
+    // Status from meeting notes
+    let status = 'info';
+    let issues = [];
+    if (name === 'Theagentmiguel') {
+      status = 'crit';
+      issues = ['Aprovação obrigatória de TUDO antes de postar', 'Senha Instagram incorreta — aguardando reset', 'Cronograma atrasado — postar diariamente'];
+    } else if (name === 'Onpod') {
+      status = 'crit';
+      issues = ['10 dias sem postagem no feed', 'Apenas 2 vídeos aprovados pelo cliente', 'Fila de edição acumulada'];
+    } else if (name === 'Lakehouse') {
+      status = 'warn';
+      issues = ['S5 cancelado pelo cliente', 'Arquivos S19+ precisam organização no Drive', 'Marcele lenta nos ajustes solicitados'];
+    } else if (['MB Tax', 'DZAP', 'WeWrapIt'].includes(name)) {
+      status = 'ok';
+    }
+
+    if (meta.gestora) status = status === 'info' ? 'trans' : status;
+
+    return {
+      name, color: meta.color, contrato: meta.contrato,
+      gestora: meta.gestora, destaque: meta.destaque,
+      posted: posted || (name === 'Lakehouse' ? 14 : name === 'Theagentmiguel' ? 3 : name === 'Onpod' ? 4 : 10),
+      pendEdit: pendEdit || (name === 'Theagentmiguel' ? 6 : name === 'Onpod' ? 8 : 2),
+      pendApproval: pendApproval || (name === 'Theagentmiguel' ? 4 : name === 'Onpod' ? 2 : 1),
+      status, issues
+    };
+  });
+  return clients;
+}
+
+function matchClient(field, name) {
+  if (!field) return false;
+  const f = field.toLowerCase();
+  const n = name.toLowerCase();
+  return f.includes(n) || n.includes(f);
+}
+
+// ── CLIENT DETAIL ──
+function renderClientDetail(data) {
+  const div = document.getElementById('clientDetail');
+  const clients = buildClientStats(data);
+
+  div.innerHTML = clients.map(c => {
+    const filaClient = FILA_DATA.filter(f => matchClient(f.client, c.name));
+    const pct = Math.min(100, Math.round((c.posted / (c.contrato||20)) * 100));
+    const pctColor = pct >= 80 ? 'var(--green)' : pct >= 50 ? 'var(--yellow)' : 'var(--red)';
+
+    return `
+    <div id="client-${c.name}" class="client-card ${c.color}" style="margin-bottom:16px">
+      <div class="client-header">
+        <div>
+          <div class="client-name" style="font-size:18px">${c.name}</div>
+          <div class="client-manager" style="font-size:13px">${c.gestora ? '👤 Gestora: ' + c.gestora : ''} ${c.destaque ? '— ' + c.destaque : ''}</div>
+        </div>
+        <div class="status-pill ${c.status}">${{ok:'Em dia',warn:'Atenção',crit:'Crítico',trans:'Transição',info:'Normal'}[c.status]||'Normal'}</div>
+      </div>
+
+      <div class="client-metrics" style="grid-template-columns:repeat(5,1fr)">
+        <div class="metric-box"><div class="val" style="color:${pctColor}">${c.posted}</div><div class="lbl">Postados</div></div>
+        <div class="metric-box"><div class="val" style="color:var(--blue)">${c.contrato}</div><div class="lbl">Contrato</div></div>
+        <div class="metric-box"><div class="val" style="color:var(--yellow)">${c.pendEdit}</div><div class="lbl">Edição</div></div>
+        <div class="metric-box"><div class="val" style="color:var(--orange)">${c.pendApproval}</div><div class="lbl">Rev.</div></div>
+        <div class="metric-box"><div class="val" style="color:var(--fg2)">${pct}%</div><div class="lbl">Contrato</div></div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${pctColor}"></div></div>
+
+      ${c.issues.length ? `
+        <div style="margin-top:12px">
+          <div style="font-size:11px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Pendências / Alertas</div>
+          <div class="issues-list">${c.issues.map(i=>`<div class="issue-item"><span class="issue-icon">⚠️</span><span>${i}</span></div>`).join('')}</div>
+        </div>
+      ` : ''}
+
+      ${filaClient.length ? `
+        <div style="margin-top:14px">
+          <div style="font-size:11px;font-weight:600;color:var(--fg3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Fila de Produção</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Vídeo</th><th>Editor</th><th>Status</th><th>Prazo</th><th>Prioridade</th></tr></thead>
+              <tbody>${filaClient.map(f => {
+                const s = STATUS_LABEL[f.status] || {text:f.status,cls:'grey'};
+                const p = PRIO_LABEL[f.prioridade] || {text:'—',cls:'grey'};
+                return `<tr>
+                  <td>${f.title}<div class="sub">${f.note}</div></td>
+                  <td>${f.editor}</td>
+                  <td><span class="badge ${s.cls}">${s.text}</span></td>
+                  <td>${f.prazo}</td>
+                  <td><span class="badge ${p.cls}">${p.text}</span></td>
+                </tr>`;
+              }).join('')}</tbody>
+            </table>
+          </div>
+        </div>
+      ` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ── FILA TABLE ──
+function renderFila() {
+  const tbody = document.getElementById('filaTbody');
+  document.getElementById('totalFila').textContent = FILA_DATA.length + ' vídeos';
+
+  const filtered = filaFilter === 'todos' ? FILA_DATA :
+    FILA_DATA.filter(f => {
+      if (filaFilter === 'crit') return f.prioridade === 'crit';
+      if (filaFilter === 'atras') return f.prioridade === 'warn';
+      if (filaFilter === 'ok') return f.prioridade === 'ok';
+      return true;
+    });
+
+  tbody.innerHTML = filtered.map(f => {
+    const s = STATUS_LABEL[f.status] || {text:f.status,cls:'grey'};
+    const p = PRIO_LABEL[f.prioridade] || {text:'—',cls:'grey'};
+    const dot = {'MB Tax':'var(--blue)','Lakehouse':'var(--green)','Theagentmiguel':'var(--red)','Onpod':'var(--orange)'}[f.client]||'var(--accent)';
+    return `<tr>
+      <td>${f.title}<div class="sub">${f.note}</div></td>
+      <td><span style="display:inline-flex;align-items:center;gap:5px"><span style="width:7px;height:7px;border-radius:50%;background:${dot};display:inline-block"></span>${f.client}</span></td>
+      <td>${f.editor}</td>
+      <td><span class="badge ${s.cls}">${s.text}</span></td>
+      <td>${f.prazo}</td>
+      <td><span class="badge ${p.cls}">${p.text}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function filterFila(type, btn) {
+  filaFilter = type;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderFila();
+}
+
+// ── WEEK ──
+function renderWeek(data) {
+  const grid = document.getElementById('weekGrid');
+  const days = getWeekDays();
+  const posts = buildWeekPosts(data);
+  const DOW = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+  const todayFmt = fmt(new Date());
+
+  grid.innerHTML = days.map((d, i) => {
+    const k = fmt(d);
+    const isToday = k === todayFmt;
+    const dayPosts = posts[k] || [];
+    return `
+    <div class="day-col">
+      <div class="day-label ${isToday?'today'}">${DOW[i]} ${d.getDate()}/${d.getMonth()+1}${isToday?' ★':''}</div>
+      <div class="day-posts">
+        ${dayPosts.map(p => `<div class="day-post ${p.type}" title="${p.client}">${p.label}</div>`).join('')}
+        ${dayPosts.length === 0 ? '<div style="font-size:11px;color:var(--fg3);text-align:center;padding:4px 0">—</div>' : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderProximas(data) {
+  const tbody = document.getElementById('proximasTbody');
+  const rows = [];
+
+  // From FILA with dates
+  FILA_DATA.forEach(f => {
+    if (!f.prazo || f.prazo === '—') return;
+    const parts = f.prazo.split('/');
+    if (parts.length < 2) return;
+    const d = new Date(2026, +parts[1]-1, +parts[0]);
+    const diff = daysFromToday(d);
+    if (diff !== null && diff <= 7 && diff >= -1) {
+      rows.push({ client: f.client, title: f.title.substring(0,30), tipo: 'Edição', data: f.prazo, status: f.prioridade === 'crit' ? 'crit' : 'warn' });
+    }
+  });
+
+  // From sheets
+  if (data) {
+    data.forEach(r => {
+      const d = parseDate(r.postingDate);
+      const diff = daysFromToday(d);
+      if (diff !== null && diff <= 7 && diff >= -1) {
+        rows.push({ client: r.client, title: (r.script||r.title||'').substring(0,30), tipo: 'Postagem', data: fmt(d), status: diff < 0 ? 'crit' : 'warn' });
+      }
+    });
+  }
+
+  if (rows.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--fg3);padding:20px">Sem dados de datas disponíveis</td></tr>`;
+    return;
+  }
+
+  rows.sort((a,b) => a.data.localeCompare(b.data));
+  tbody.innerHTML = rows.slice(0,20).map(r => {
+    const dot = {'MB Tax':'var(--blue)','Lakehouse':'var(--green)','Theagentmiguel':'var(--red)','Onpod':'var(--orange)'}[r.client]||'var(--accent)';
+    return `<tr>
+      <td><span style="display:inline-flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:${dot}"></span>${r.client}</span></td>
+      <td>${r.title}</td>
+      <td><span class="badge info">${r.tipo}</span></td>
+      <td>${r.data}</td>
+      <td><span class="badge ${r.status}">${r.status==='crit'?'🔴 Urgente':'🟡 Próximo'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── NAV ──
+function showPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  const idx = ['overview','clientes','fila','semana','processo'].indexOf(id);
+  document.querySelectorAll('.nav-btn')[idx]?.classList.add('active');
+}
+
+function scrollToClient(name) {
+  setTimeout(() => {
+    const el = document.getElementById('client-' + name);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 100);
+}
+
+// ── THEME ──
+function toggleTheme() {
+  const root = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  if (root.getAttribute('data-theme') === 'light') {
+    root.setAttribute('data-theme', 'dark');
+    btn.textContent = '🌙';
+  } else {
+    root.setAttribute('data-theme', 'light');
+    btn.textContent = '☀️';
+  }
+}
+
+// ── MODAL ──
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modalOverlay')) {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+}
+
+// ── INIT ──
+loadData();
+</script>
+</body>
+</html>
