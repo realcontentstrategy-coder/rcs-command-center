@@ -121,8 +121,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .tc-facts b{color:var(--fg);font-variant-numeric:tabular-nums}
 .tc-tools{margin-left:auto;display:flex;gap:8px;align-items:center}
 .sel{background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--fg);padding:4px 8px;font-size:12px;min-height:30px}
-.tl{position:relative;margin-top:8px}
-.tl svg{display:block;width:100%;overflow:visible}
+.tl{position:relative;margin-top:8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start}
+.tl-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;border-left:1px solid var(--border)}
+.tl-main{display:block;overflow:visible}
+.tl-bl{padding-left:8px}.tl-bl svg{display:block;background:var(--bg3);border-radius:8px}
+.zoom{display:inline-flex;gap:2px}.zoom .btn-sm{min-width:32px;padding:4px 8px}
 .tl .hit{cursor:pointer}
 .pop{position:absolute;z-index:50;width:min(300px,86vw);background:var(--bg2);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 28px rgba(15,20,30,.18);padding:12px 14px;font-size:12px;display:flex;flex-direction:column;gap:6px}
 .pop .x{position:absolute;top:4px;right:6px;font-size:16px;color:var(--fg2);width:28px;height:28px}
@@ -308,7 +311,8 @@ const SOURCES = [
 SOURCES.forEach(s => s.color = '#57606a');
 SOURCES.push({key:'leticia', name:'Leticia', am:'Let', target:0, gids:{}, off:true});
 const OTHER_CLIENTS = ['Hacene','LeticiainOttawa','Leticiaamsantos','Geral'];
-const CONTRACTS = { lakehouse:{d0:'2026-09-01', n:12}, miguel:{d0:'2026-09-02', n:10}, onpod:{d0:'2026-09-26', n:20} };
+const CONTRACTS = { lakehouse:{d0:'2026-09-01', n:12}, miguel:{d0:'2026-09-02', n:10}, onpod:{d0:'2026-09-26', n:20},
+  wewrapit:{d0:'2026-10-05', n:20, monthly:true, paid:['2026-10-05','2026-11-05']} };
 
 // etapas de produção: uma escala única para todos os clientes
 const STAGES = [
@@ -549,6 +553,16 @@ function cyclesOf(s){
 }
 function contractModel(key){
   const k = CONTRACTS[key]; const d0 = parseDate(k.d0); const n = k.n;
+  if (k.monthly) {
+    const all = primaryRows(key).filter(r => r._date);
+    const posted = all.filter(r => r._ns === 'posted').sort(byDate), pend = all.filter(r => r._ns !== 'posted').sort(byDate);
+    const paid = (k.paid || []).map(parseDate);
+    const pay = [];
+    for (let i = 0; i < 12; i++) { const plan = new Date(d0.getFullYear(), d0.getMonth()+i, d0.getDate()); const pd = paid[i];
+      pay.push({i:i+1, plan, proj: pd || (plan < TODAY ? TODAY : plan), paid: !!pd}); if (plan > addDays(TODAY, 40)) break; }
+    const planAt = t => Math.max(0, (t - d0)/DAY/30*n);
+    return {d0, n, posted, pend, pay, planAt, monthly:true, first: posted[0]?._date || null};
+  }
   const all = primaryRows(key).filter(r => r._date);
   const posted = all.filter(r => r._ns === 'posted').sort(byDate);
   const pend = all.filter(r => r._ns !== 'posted').sort(byDate);
@@ -575,7 +589,8 @@ function clientStats(s){
   let expected = null, payDelay = null, nextPay = null;
   if (cm && cy) {
     expected = Math.max(0, Math.min(cy.n, Math.round(cm.planAt(TODAY)) - (cy.cur.k-1)*cy.n));
-    nextPay = cm.pay[Math.min(cy.cur.k, 3)]; payDelay = Math.round((nextPay.proj - nextPay.plan)/DAY);
+    nextPay = cm.monthly ? (cm.pay.find(p => !p.paid) || cm.pay[cm.pay.length-1]) : cm.pay[Math.min(cy.cur.k, 3)];
+    payDelay = Math.round((nextPay.proj - nextPay.plan)/DAY);
   }
   const tasks = TASKS.filter(t => t.status !== 'done' && t.client === s.name);
   const behind = expected != null ? expected - cy.cur.rows.length : 0;
@@ -641,7 +656,7 @@ function timelineCard(s, ctx){
     fact('Backlog', c.backlog.length),
     c.toApprove.length ? fact('Revisão interna', c.toApprove.length) : '',
     c.withClient.length ? fact('Com o cliente', c.withClient.length) : '',
-    c.cm ? fact('1º post', lateFirst>0?'+'+lateFirst+'d':'no prazo', lateFirst>0?'orange':'') : '',
+    c.cm && !c.cm.monthly ? fact('1º post', lateFirst>0?'+'+lateFirst+'d':'no prazo', lateFirst>0?'orange':'') : '',
     c.cm ? fact(c.nextPay.i+'º pagamento', c.payDelay>0?'+'+c.payDelay+'d':'em dia', c.payDelay>0?'orange':'') : '',
   ].filter(Boolean).join('');
   const key = esc(s.key), lid = ctx + '-' + s.key;
@@ -653,8 +668,9 @@ function timelineCard(s, ctx){
   return `<div class="${ctx==='tl'?'card ':''}tcard">
     <div class="tc-head">${ctx==='tl' ? `<h3>${esc(s.name)}</h3><span class="muted" style="font-size:12px">${esc(s.am)}</span>` : ''}
       <div class="tc-facts">${facts}</div>
-      <div class="tc-tools"><button class="btn-sm" data-list="${esc(lid)}">${openLists.has(lid)?'Fechar lista':'Lista'}</button></div></div>
-    <div class="tl" data-tl="${key}"><svg></svg></div>${list}</div>`;
+      <div class="tc-tools"><span class="zoom"><button class="btn-sm" data-zoom="-1" data-key="${key}" title="Afastar">−</button><button class="btn-sm" data-zoom="fit" data-key="${key}" title="Ver tudo">Ver tudo</button><button class="btn-sm" data-zoom="1" data-key="${key}" title="Aproximar">+</button></span>
+        <button class="btn-sm" data-list="${esc(lid)}">${openLists.has(lid)?'Fechar lista':'Lista'}</button></div></div>
+    <div class="tl" data-tl="${key}" data-ctx="${ctx}"><div class="tl-lab"><svg></svg></div><div class="tl-scroll"><svg class="tl-main"></svg></div><div class="tl-bl"><svg></svg></div></div>${list}</div>`;
 }
 function buildTimelines(){
   const act = SOURCES.filter(s => enabled[s.key]).sort((a,b) => (CONTRACTS[b.key]?1:0) - (CONTRACTS[a.key]?1:0) || (b.target?1:0) - (a.target?1:0));
@@ -662,89 +678,127 @@ function buildTimelines(){
     : `<div class="card tcard"><div class="tc-head"><h3>${esc(s.name)}</h3><span class="${STATE[s.key].state==='err'?'red':'muted'}">${STATE[s.key].state==='err'?esc(STATE[s.key].error):'Baixando…'}</span></div></div>`).join('');
   $('timelines').querySelectorAll('.tl').forEach(f => { drawTimeline(f); ro.observe(f); });
 }
-const ro = new ResizeObserver(entries => entries.forEach(e => { if (Math.round(e.contentRect.width) !== +e.target.dataset.w) drawTimeline(e.target); }));
+const ro = new ResizeObserver(entries => entries.forEach(e => { const b = e.target.closest('.tl'); if (b && Math.round(e.contentRect.width) !== +b.dataset.w) drawTimeline(b); }));
 const TL = new WeakMap();
-
+const ZOOM = {};          // px por dia, por cliente
+const FOCUS = {};         // pedir reposicionamento da rolagem
+const SCROLLPOS = {};
+function tlRange(key){
+  const s = srcOf(key), c = clientStats(s), m = c.cm;
+  const dated = ALL.filter(r => r._key === key && r._date).sort(byDate);
+  let start = dated[0]?._date || addDays(TODAY, -30), end = dated[dated.length-1]?._date || TODAY;
+  if (m) { if (m.d0 < start) start = m.d0; const lp = m.pay[m.pay.length-1].proj; if (lp > end) end = lp; }
+  if (addDays(TODAY, 21) > end) end = addDays(TODAY, 21);
+  return {start: addDays(start, -6), end: addDays(end, 8), dated, c, m};
+}
 function drawTimeline(box){
   const key = box.dataset.tl; const s = srcOf(key); if (!s || !STATE[key]?.rows?.length) return;
-  const W = Math.round(box.clientWidth); if (W < 50) return; box.dataset.w = W;
-  const svg = box.querySelector('svg');
-  const narrow = W < 560, GREY = '#8c959f', DARK = '#57606a', AM = '#d4a72c';
-  const c = clientStats(s), m = c.cm;
-  const dated = ALL.filter(r => r._key === key && r._date).sort(byDate);
+  const sc = box.querySelector('.tl-scroll'); const W = Math.round(sc.clientWidth); if (W < 40) return;
+  box.dataset.w = Math.round(box.clientWidth);
+  const narrow = box.clientWidth < 560, GREY = '#8c959f', DARK = '#57606a', AM = '#d4a72c';
+  const {start, end, dated, c, m} = tlRange(key);
   const backlog = c.backlog;
-  const sinceD = parseDate(since) || TODAY;
-  // ciclo escolhido: destaca os pontos dele
-  let inSel = null;
-  if (c.cy && !c.cy.isCur) inSel = new Set(c.cy.sel.rows);
+  const days = Math.max(1, dkey(end) - dkey(start));
+  const fit = W / days;
+  const ppd = ZOOM[key] ? Math.max(fit, ZOOM[key]) : Math.max(fit, 7);
+  const IW = Math.max(W, Math.round(days * ppd));
+  const X = d => 8 + (dkey(d) - dkey(start)) * (IW - 16) / days;
+  // ciclo escolhido
+  let inSel = null, selRange = null;
+  if (c.cy && !c.cy.isCur) { inSel = new Set(c.cy.sel.rows); const r = c.cy.sel.rows; if (r.length) selRange = [r[0]._date, r[r.length-1]._date]; }
   else if (c.cy) { const prev = new Set(c.cy.posted.slice(0, (c.cy.cur.k-1)*c.cy.n)); inSel = {has: r => !prev.has(r)}; }
-  let start, end;
-  if (m) { start = addDays(new Date(Math.min(m.d0, dated[0]?._date || m.d0)), -5); end = addDays(new Date(Math.max(m.pay[3].proj, dated[dated.length-1]?._date || TODAY)), 8); }
-  else { const vis = dated.filter(r => r._date >= sinceD); start = addDays(vis[0]?._date || sinceD, -4); end = addDays(new Date(Math.max(vis[vis.length-1]?._date || TODAY, addDays(TODAY,14))), 5); }
-  const GL = narrow ? 54 : 92, BW = backlog.length ? (narrow ? 70 : 132) : 0, PR = 10;
-  const X0 = GL, X1 = W - PR - BW - (BW ? 14 : 0);
-  const X = d => X0 + (dkey(d) - dkey(start)) / Math.max(1, dkey(end) - dkey(start)) * (X1 - X0);
   const yPlan = 40, yReal = 62, yPosts = m ? 108 : 58, yPay = 150;
-  const bCols = Math.max(1, Math.floor((BW - 8) / 15)), bRows = Math.ceil(backlog.length / bCols);
-  const H = Math.max(m ? 190 : 88, 42 + bRows * 15);
-  let h = '';
-  const txt = (x,y,t,o={}) => { h += `<text x="${x}" y="${y}" font-size="${o.size||11}" font-weight="${o.w||500}" fill="${o.fill||'currentColor'}" opacity="${o.op??.7}" text-anchor="${o.anchor||'start'}" dominant-baseline="middle">${esc(t)}</text>`; };
+  const per = {}; dated.forEach(r => { const k = dkey(r._date); per[k] = (per[k]||0) + 1; });
+  const maxStack = Math.max(1, ...Object.values(per));
+  const stackH = Math.min(maxStack, 6) * 11;
+  const BW = backlog.length ? (narrow ? 64 : 128) : 0;
+  const bCols = Math.max(1, Math.floor((BW - 10) / 15)), bRows = Math.ceil(backlog.length / bCols);
+  const H = Math.max((m ? 192 : 92) + Math.max(0, stackH - 33), 44 + bRows * 15);
+  let h = '', lab = '';
+  const txt = (x,y,t,o={}) => `<text x="${x}" y="${y}" font-size="${o.size||11}" font-weight="${o.w||500}" fill="${o.fill||'currentColor'}" opacity="${o.op??.7}" text-anchor="${o.anchor||'start'}" dominant-baseline="middle">${esc(t)}</text>`;
+  // grade: meses (e semanas quando há espaço)
   const MES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-  for (let t = new Date(start.getFullYear(), start.getMonth()+1, 1); t <= end; t = new Date(t.getFullYear(), t.getMonth()+1, 1)) {
-    h += `<line x1="${X(t)}" x2="${X(t)}" y1="18" y2="${H-6}" stroke="currentColor" opacity=".08"/>`;
-    txt(X(t)+4, 12, MES[t.getMonth()] + (t.getMonth()===0 ? '/'+String(t.getFullYear()).slice(2) : ''), {w:600, op:.5, size:10});
+  if (ppd >= 9) for (let t = addDays(start, (8 - start.getDay()) % 7); t <= end; t = addDays(t, 7)) {
+    h += `<line x1="${X(t)}" x2="${X(t)}" y1="18" y2="${H-6}" stroke="currentColor" opacity=".04"/>`;
+    h += txt(X(t)+3, 24, String(t.getDate()).padStart(2,'0'), {size:9, op:.4});
   }
-  const lab = (y,t,short) => txt(2, y, narrow ? short : t, {w:600, op:.55, size:11});
+  for (let t = new Date(start.getFullYear(), start.getMonth()+1, 1); t <= end; t = new Date(t.getFullYear(), t.getMonth()+1, 1)) {
+    h += `<line x1="${X(t)}" x2="${X(t)}" y1="6" y2="${H-6}" stroke="currentColor" opacity=".1"/>`;
+    h += txt(X(t)+4, 11, MES[t.getMonth()] + (t.getMonth()===0 ? '/'+String(t.getFullYear()).slice(2) : ''), {w:700, op:.55, size:10});
+  }
+  if (selRange) h += `<rect x="${X(selRange[0])-6}" y="${yPosts-stackH+2}" width="${X(selRange[1])-X(selRange[0])+12}" height="${stackH+12}" rx="8" fill="var(--accent)" opacity=".08"/>`;
   const seg = (a,b,y,fill,op,label) => {
-    const xa = Math.max(X0, X(a)), xb = Math.min(X1, X(b)); if (xb <= xa) return;
+    const xa = X(a), xb = X(b); if (xb <= xa) return;
     h += `<rect x="${xa}" y="${y-7}" width="${Math.max(xb-xa-2,1)}" height="14" rx="4" fill="${fill}" opacity="${op}"/>`;
-    if (label && xb - xa > label.length*6 + 8) txt(xa+6, y, label, {size:10, w:700, fill: op > .5 ? '#fff' : 'currentColor', op: op > .5 ? .95 : .7});
+    if (label && xb - xa > label.length*6 + 8) h += txt(xa+6, y, label, {size:10, w:700, fill: op > .5 ? '#fff' : 'currentColor', op: op > .5 ? .95 : .7});
   };
-  if (m) {
-    lab(yPlan, 'Plano', 'Plano');
+  const L = (y, t, short) => { lab += txt(2, y, narrow ? short : t, {w:600, op:.6, size:11}); };
+  if (m && m.monthly) {
+    L(yPlan, 'Plano', 'Plano'); m.pay.forEach((p,i) => seg(p.plan, addDays(p.plan, 30), yPlan, GREY, .65, 'mês '+(i+1)));
+    L(yPay, 'Pagamentos', 'Pagto.');
+  } else if (m) {
+    L(yPlan, 'Plano', 'Plano');
     seg(m.d0, addDays(m.d0,28), yPlan, GREY, .3, 'preparação');
     [1,2,3].forEach(i => seg(addDays(m.d0, i===1 ? 28 : 30*i), addDays(m.d0, 30*(i+1)), yPlan, GREY, .65, 'ciclo '+i));
-    lab(yReal, 'Real', 'Real');
+    L(yReal, 'Real', 'Real');
     const p2 = m.pay[1].proj;
     [[m.d0, m.first || TODAY, 'preparação', .3], [m.first || TODAY, p2, 'ciclo 1'], [p2, addDays(p2,30), 'ciclo 2'], [addDays(p2,30), addDays(p2,60), 'ciclo 3']]
       .forEach(([a,b,l,op]) => seg(a, b, yReal, DARK, op ?? (a < TODAY ? .85 : .3), l));
-    lab(yPay, 'Pagamentos', 'Pagto.');
+    L(yPay, 'Pagamentos', 'Pagto.');
   }
-  lab(yPosts, 'Conteúdos', 'Posts');
-  h += `<line x1="${X(TODAY)}" x2="${X(TODAY)}" y1="20" y2="${H-4}" stroke="currentColor" stroke-width="1.3" opacity=".5"/>`;
-  txt(X(TODAY)+4, 26, 'hoje', {w:700, size:10, op:.8});
-  const items = [];
-  const dot = (r, x, y, dashed) => {
+  L(yPosts, 'Conteúdos', 'Posts');
+  h += `<line x1="${X(TODAY)}" x2="${X(TODAY)}" y1="16" y2="${H-4}" stroke="var(--accent)" stroke-width="1.5" opacity=".7"/>`;
+  h += txt(X(TODAY)+4, 25, 'hoje', {w:700, size:10, op:.9, fill:'var(--accent)'});
+  const items = []; let hits = '', bl = '';
+  const dot = (r, x, y, dashed, into) => {
     const st = STAGE[r._ns] || STAGE.none, late = isLate(r);
-    const dim = inSel && !(inSel.has(r)) && !dashed ? .25 : 1;
+    const dim = inSel && !inSel.has(r) && !dashed ? .25 : 1;
     const fill = dashed || st.c === 'none' ? 'var(--bg2)' : st.c;
-    items.push(r);
-    h += `<g opacity="${dim}"><circle cx="${x}" cy="${y}" r="5.2" fill="${fill}" stroke="${late ? 'var(--red)' : st.s}" stroke-width="${late ? 2.2 : 1.6}" ${dashed ? 'stroke-dasharray="2.2 1.8"' : ''}/></g><circle class="hit" data-i="${items.length-1}" cx="${x}" cy="${y}" r="9" fill="transparent"/>`;
+    items.push({r, x, y, into});
+    const g = `<g opacity="${dim}"><circle cx="${x}" cy="${y}" r="5.2" fill="${fill}" stroke="${late ? 'var(--red)' : st.s}" stroke-width="${late ? 2.2 : 1.5}" ${dashed ? 'stroke-dasharray="2.2 1.8"' : ''}/></g>`;
+    const hit = `<circle class="hit" data-i="${items.length-1}" cx="${x}" cy="${y}" r="7" fill="transparent"/>`;
+    if (into === 'bl') bl += g + hit; else { h += g; hits += hit; }
   };
-  const per = {};
-  dated.forEach(r => {
-    if (!m && r._date < start) return;
-    const dk = dkey(r._date); const i = per[dk] = (per[dk] || 0) + 1;
-    dot(r, X(r._date), yPosts - (i-1) * 11 + (m ? 0 : 8), false);
-  });
-  if (BW) {
-    const bx = W - PR - BW;
-    h += `<rect x="${bx-6}" y="18" width="${BW+6}" height="${H-22}" rx="8" fill="var(--bg3)" opacity=".7"/>`;
-    txt(bx, 28, `Backlog ${backlog.length}`, {w:700, size:10, op:.75});
-    backlog.forEach((r, i) => dot(r, bx + 6 + (i % bCols) * 15, 46 + Math.floor(i / bCols) * 15, true));
-  }
+  const used = {};
+  dated.forEach(r => { const k = dkey(r._date); const i = used[k] = (used[k] || 0) + 1; dot(r, X(r._date), yPosts - (Math.min(i,6)-1) * 11 + (m ? 0 : 8), false, 'main'); });
+  if (BW) { bl += txt(4, 12, `Backlog ${backlog.length}`, {w:700, size:10, op:.75}); backlog.forEach((r, i) => dot(r, 10 + (i % bCols) * 15, 30 + Math.floor(i / bCols) * 15, true, 'bl')); }
   const pays = [];
   if (m) m.pay.forEach((p,i) => {
-    const xp = X(p.plan), xr = X(p.proj), yy = yPay + (i%2 ? 16 : 0);
+    const xp = X(p.plan), xr = X(p.proj), yy = yPay + (m.monthly ? 0 : (i%2 ? 16 : 0));
     if (xr - xp > 8) h += `<line x1="${xp+6}" x2="${xr-6}" y1="${yy}" y2="${yy}" stroke="${AM}" stroke-width="1.8"/>`;
     h += `<path d="M${xp},${yy-6} l6,6 l-6,6 l-6,-6Z" fill="var(--bg2)" stroke="${AM}" stroke-width="1.8"/>`;
     if (xr - xp > 8 || p.paid) h += `<path d="M${xr},${yy-6} l6,6 l-6,6 l-6,-6Z" fill="${AM}"/>`;
-    txt(Math.max(xr,xp)+10, yy, p.i+'º', {w:700, size:10, op:.8});
+    else if (m.monthly && p.plan < TODAY) h += `<path d="M${xp},${yy-6} l6,6 l-6,6 l-6,-6Z" fill="none" stroke="var(--red)" stroke-width="2"/>`;
+    h += txt(Math.max(xr,xp)+10, yy, p.i+'º', {w:700, size:10, op:.8});
     pays.push(p);
-    h += `<rect class="hit" data-p="${i}" x="${Math.min(xp,xr)-8}" y="${yy-9}" width="${Math.abs(xr-xp)+16}" height="18" fill="transparent"/>`;
+    hits += `<rect class="hit" data-p="${i}" x="${Math.min(xp,xr)-8}" y="${yy-9}" width="${Math.abs(xr-xp)+16}" height="18" fill="transparent"/>`;
   });
   TL.set(box, {key, items, pays});
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML = h;
+  const set = (sel, w, html) => { const v = box.querySelector(sel); v.setAttribute('viewBox', `0 0 ${w} ${H}`); v.setAttribute('width', w); v.setAttribute('height', H); v.innerHTML = html; };
+  set('.tl-lab svg', narrow ? 50 : 86, lab);
+  set('.tl-main', IW, h + hits);
+  if (BW) set('.tl-bl svg', BW, bl); else box.querySelector('.tl-bl').hidden = true;
+  // rolagem: centraliza o ciclo escolhido ou deixa "hoje" à vista
+  const sid = box.dataset.ctx + '-' + key;
+  if (!sc.dataset.bound) { sc.dataset.bound = '1'; sc.addEventListener('scroll', () => { SCROLLPOS[sid] = sc.scrollLeft; }, {passive:true}); }
+  if (!FOCUS[key] && box.dataset.drawn !== '1' && SCROLLPOS[sid] != null) { sc.scrollLeft = SCROLLPOS[sid]; box.dataset.drawn = '1'; }
+  if (FOCUS[key] || box.dataset.drawn !== '1') {
+    const target = selRange ? (X(selRange[0]) + X(selRange[1])) / 2 - W / 2 : X(TODAY) - W * 0.65;
+    sc.scrollLeft = Math.max(0, Math.min(IW - W, target));
+    box.dataset.drawn = '1'; delete FOCUS[key];
+  }
+}
+function zoomTimeline(key, dir){
+  closePop();
+  const box = document.querySelector(`.tl[data-tl="${CSS.escape(key)}"]`); if (!box) return;
+  const sc = box.querySelector('.tl-scroll'); const {start, end} = tlRange(key);
+  const days = Math.max(1, dkey(end) - dkey(start)), fit = sc.clientWidth / days;
+  const cur = ZOOM[key] ? Math.max(fit, ZOOM[key]) : Math.max(fit, 7);
+  const center = (sc.scrollLeft + sc.clientWidth / 2) / Math.max(1, sc.scrollWidth);
+  ZOOM[key] = dir === 'fit' ? fit : Math.min(48, Math.max(fit, dir > 0 ? cur * 1.6 : cur / 1.6));
+  document.querySelectorAll(`.tl[data-tl="${CSS.escape(key)}"]`).forEach(b => {
+    drawTimeline(b); const s2 = b.querySelector('.tl-scroll'); s2.scrollLeft = center * s2.scrollWidth - s2.clientWidth / 2;
+  });
 }
 function showPop(box, html, ev){
   closePop();
@@ -752,28 +806,36 @@ function showPop(box, html, ev){
   const pop = document.createElement('div'); pop.className = 'pop'; pop.innerHTML = `<button class="x" aria-label="Fechar">×</button>` + html;
   box.appendChild(pop);
   const pw = pop.offsetWidth;
-  let x = ev.clientX - r.left + 12, y = ev.clientY - r.top + 12;
-  if (x + pw > r.width) x = Math.max(0, ev.clientX - r.left - pw - 12);
+  let x = ev.clientX - r.left + 14, y = ev.clientY - r.top + 14;
+  if (x + pw > r.width) x = Math.max(0, ev.clientX - r.left - pw - 14);
   pop.style.left = x + 'px'; pop.style.top = y + 'px';
 }
-function closePop(){ document.querySelectorAll('.pop').forEach(p => p.remove()); }
+function closePop(){ document.querySelectorAll('.pop, .selring').forEach(p => p.remove()); }
+function markSelected(box, it){
+  const svg = box.querySelector(it.into === 'bl' ? '.tl-bl svg' : '.tl-main'); if (!svg) return;
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'selring');
+  g.innerHTML = `<circle cx="${it.x}" cy="${it.y}" r="10" fill="none" stroke="var(--accent)" stroke-width="2.5"/><circle cx="${it.x}" cy="${it.y}" r="13" fill="none" stroke="var(--accent)" stroke-width="1" opacity=".35"/>`;
+  svg.insertBefore(g, svg.querySelector('.hit'));
+}
 function onTimelineClick(e){
   if (e.target.closest('.pop .x')) { closePop(); return true; }
   if (e.target.closest('.pop')) return true;
+  const z = e.target.closest('[data-zoom]'); if (z) { zoomTimeline(z.dataset.key, z.dataset.zoom === 'fit' ? 'fit' : +z.dataset.zoom); return true; }
   const hit = e.target.closest('.tl .hit'); const box = e.target.closest('.tl');
   if (!hit || !box) { closePop(); return false; }
   const d = TL.get(box); if (!d) return true;
   if (hit.dataset.i != null) {
-    const r = d.items[+hit.dataset.i]; if (!r) return true;
+    const it = d.items[+hit.dataset.i]; if (!it) return true; const r = it.r;
     showPop(box, `<h4>${titleCell(r)}</h4>
       <div class="rowl">${statusBadge(r)} ${urgencyBadge(r)}</div>
       <div class="muted">${r._date ? 'Postagem '+fmtDate(r._date) : 'Sem data de postagem'}${r._deliv ? ' · entrega '+fmtDate(r._deliv) : ''}</div>
       <div class="muted">Editor: ${r.editor ? esc(r.editor) : '—'} · bruto: ${hasRaw(r) ? 'sim' : '<b class="red">falta</b>'}</div>
       <div class="rowl"><a href="${esc(rowUrl(r))}" target="_blank" rel="noopener">Abrir na planilha</a>${safeUrl(r.editedLink)?` · ${linkCell(r.editedLink,'Editado')}`:''}${safeUrl(r.igLink)?` · ${linkCell(r.igLink,'Instagram')}`:''}</div>`, e);
+    markSelected(box, it);
   } else if (hit.dataset.p != null) {
     const p = d.pays[+hit.dataset.p]; const late = Math.round((p.proj - p.plan)/DAY);
     showPop(box, `<h4>${p.i}º pagamento</h4>
-      <div class="muted">${p.paid ? 'Pago em '+fmtDate(p.proj) : `Previsto ${fmtDate(p.plan)} · agora ${fmtDate(p.proj)}${late>0?` <b class="orange">+${late} dias</b>`:''}`}</div>`, e);
+      <div class="muted">${p.paid ? 'Pago em '+fmtDate(p.proj) : `Previsto ${fmtDate(p.plan)} · ${p.proj > p.plan ? 'agora '+fmtDate(p.proj) : 'em aberto'}${late>0?` <b class="orange">+${late} dias</b>`:''}`}</div>`, e);
   }
   return true;
 }
@@ -1024,7 +1086,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const sel = e.target.closest('.cyc'); if (!sel) return;
-  selCycle[sel.dataset.cyc] = +sel.value; buildOverview(); buildTimelines();
+  selCycle[sel.dataset.cyc] = +sel.value; FOCUS[sel.dataset.cyc] = true; buildOverview(); FOCUS[sel.dataset.cyc] = true; buildTimelines();
 });
 ['f-client','f-editor','f-status'].forEach(id => $(id).addEventListener('change', renderQueue));
 $('f-search').addEventListener('input', renderQueue);
