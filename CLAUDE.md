@@ -1,0 +1,66 @@
+# RCS Command Center
+
+Painel de gestão da agência RCS (Real Content Strategy) para a equipe: visão por cliente, linha do tempo dos contratos, quadro de atividades e leitura da IA. Dono: Leo Bonotto. Fale sempre em português do Brasil.
+
+## Regras que não podem ser quebradas
+- **Nunca mostrar preços, valores de contrato ou mensalidades no painel.** A equipe não tem acesso a esses números. Pagamentos aparecem só como marcos (data prevista × data real), nunca com valor.
+- A IA do painel também não pode citar dinheiro (o prompt em `aiInput()` já diz isso — manter).
+- Nunca digitar senhas ou chaves de API em campos nem criá-las pelo Leo. `TEAM_PASSWORD` e `ANTHROPIC_API_KEY` ficam nas Propriedades do script e são colocadas por ele.
+- Faça você mesmo as mudanças e a publicação (commit, push, `clasp push/deploy`). Não devolva listas de passos para o Leo executar, exceto o que exige login dele.
+- Fórmulas de planilha usam `;` como separador (locale pt-BR).
+- Ao criar ou redesenhar páginas, usar as skills Hallmark (nova página) e Impeccable (crítica/polimento), se estiverem instaladas.
+
+## Arquitetura
+```
+GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-script/Code.gs)
+  login com senha da equipe              lê as planilhas dos clientes (Drive)
+  polling de tarefas a cada 60 s         planilha de dados do painel (tarefas + IA)
+                                          Mapa de Status (classificação dos status)
+                                          API da Anthropic (análise da IA)
+```
+- Site público: GitHub Pages do repo `realcontentstrategy-coder/rcs-command-center`, branch `main`, arquivo `index.html`. `antigo-index.html` e `producao.html` são versões antigas — não editar.
+- Backend: `apps-script/Code.gs`.
+  - Projeto Apps Script: `1xyTQOVhE4udSW71qxo7w49l6f-BrT781UH-0nTQ3us_svG0YkZ_ZU7lp`
+  - Implantação (URL fixa usada pelo site): `AKfycbwoiQpw0B0yMp-wPyxPj2SE9kSrDq8vBDlofYQMuzqsE_baQYhTw4PRslmnORXoehJzAQ`
+  - `API_URL` em `index.html` aponta para `.../macros/s/<implantação>/exec`. Sempre reimplantar **na mesma implantação** para a URL não mudar.
+- Propriedades do script: `PANEL_DATA_ID` (planilha de tarefas/IA `1qBjX30hrteCKYzINMMkrtKqFqK7-et4LIGv4Bbq91gE`), `STATUS_MAP_ID`, `TEAM_PASSWORD`, `ANTHROPIC_API_KEY`.
+- Requisições POST usam `Content-Type: text/plain` para evitar preflight CORS.
+
+## Backend (Code.gs)
+- `handle(action, p, pw)`: confere senha (`no_password` / `bad_password`) e roteia `ping`, `data`, `tasks`, `task_add`, `task_update`, `task_delete`, `tasks_import`, `ai`.
+- `getDataV3(refresh)`: cache em blocos no CacheService (15 min). Sem cache leva ~40 s para ler os 10 clientes.
+- `CLIENTS`: lakehouse, miguel, onpod, wewrapit, mbtax, dzap, pritcf, rcs, luielts, leticia (com `spreadsheetId` e `tabHints`). A aba principal é a que casa com /calend|criac|conteudo/.
+- Cada linha vira `{row, date, delivery, statusRaw, title, category, editor, raw, rawLink, editedLink, igLink}` + `gid` (o título abre a linha na planilha).
+- Status → categoria pelo **Mapa de Status**; status novo é classificado por `claude-haiku-5-5`. Categorias: ideia, roteiro, a_gravar, filmado, em_edicao, revisao_interna, aguardando_cliente, aprovado, agendado, postado, outros.
+- Aba de tarefas: `id, text, owner, client, due, status, created, meeting, done_at, updated`.
+- `runAnalysis`: `claude-sonnet-5-5`, max 8000 tokens; `extractJson` + chamada de reparo com Haiku se o JSON vier quebrado; salva na aba `IA`.
+
+## Frontend (index.html)
+- Abas: Visão geral, Linha do tempo, Atividades, Fila, Editores.
+- Etapas (`STAGES`) com cores por fase — Pré-produção (cinza/amarelo/laranja), Produção (verdes), Aprovação (roxos/azul), Publicação (ciano/preto). `outros` = cancelado, fica fora. Itens sem data aparecem vazados e tracejados na área de backlog.
+- Ciclos: posts postados ordenados por data e agrupados pelo tamanho do lote (Lakehouse 12, Miguel 10, OnPod 20, We Wrap It 20, MB Tax 20). Seletor de ciclo por cliente (ex.: MB Tax ciclo 4 = 20/20).
+- `CONTRACTS`: d0, 28 dias de preparação, lotes a cada 30 dias, pagamentos 1–4 projetados. We Wrap It é mensal (`monthly:true`, `paid:[...]`). Para registrar pagamento novo, acrescente a data em `paid` — sem valores.
+- Linha do tempo: SVG com rolagem lateral, zoom (`ZOOM`, px/dia), foco no ciclo selecionado, anel azul no ponto clicado, popovers em pontos e pagamentos.
+- IA: `aiInput()` pede JSON `{resumo, pessoas:[{pessoa, itens:[{t,d}]}], clientes:[{cliente, situacao, t, d}], alertas:[{t,d}]}`. Texto curto, detalhes no hover.
+
+## Equipe
+- Gerente de contas Mony: DZAP, MB Tax, We Wrap It, Pri TCF.
+- Gerente de contas Flávia: Miguel, Lakehouse, OnPod.
+
+## Como publicar
+- Site: `git commit` + `git push` em `main` (GitHub Pages atualiza em ~1 min).
+- Backend:
+  ```
+  clasp push
+  clasp deploy -i AKfycbwoiQpw0B0yMp-wPyxPj2SE9kSrDq8vBDlofYQMuzqsE_baQYhTw4PRslmnORXoehJzAQ -d "descrição"
+  ```
+  `clasp` precisa de `clasp login` feito uma vez pelo Leo. Na primeira vez, rode `clasp pull` numa pasta temporária para pegar o `appsscript.json` real e conferir se o `Code.gs` do repo é igual ao publicado antes de dar push.
+- Depois de publicar, teste: `curl -sL "<API_URL>?action=ping"` deve responder `no_password`.
+
+## Testar antes de publicar
+Abra `index.html` localmente com um servidor simples (`python3 -m http.server`) e um mock da API. Confira no navegador: login, visão geral, linha do tempo (zoom, rolagem, ciclo), atividades. Verifique a largura de celular.
+
+## Pendências conhecidas
+- Subdomínio `painel.rcsagency.ca` (DNS na GoDaddy) apontando para o GitHub Pages — aguarda o Leo autorizar.
+- Pagamento de dezembro da We Wrap It: registrar quando o Leo informar a data.
+- Futuro: ligar a edição de vídeo (skill Edvid) ao painel para atualizar status automaticamente.
