@@ -1,60 +1,26 @@
 /**
- * RCS Command Center - Google Apps Script Web App (v2 com IA)
- * Lê as planilhas dos clientes, classifica os status pelo "Mapa de Status"
- * (status novos são classificados pela IA) e devolve JSON para o painel.
- * Chave da IA: Configurações do projeto > Propriedades do script > ANTHROPIC_API_KEY
+ * RCS Command Center - Google Apps Script Web App (v3)
+ * - Lê as planilhas dos clientes e classifica os status pelo "Mapa de Status" (IA para status novos)
+ * - v3: dados completos por linha, atividades da equipe e análise da IA, protegidos por senha
+ *
+ * Propriedades do script (Configurações do projeto > Propriedades do script):
+ *   ANTHROPIC_API_KEY  chave da API da Anthropic
+ *   TEAM_PASSWORD      senha única da equipe para o painel
  */
 
 const CLIENTS = [
-  {
-    name: "RCS",
-    handle: "@RealContentStrategy",
-    spreadsheetId: "1v9J5Gk_606DWr4u_NvEMRd-TSh17rZ_I9QQJQY2dNxY",
-    tabHints: ["@RealContentStrategy", "CC", "Content Calendar", "Criação"]
-  },
-  {
-    name: "DZAP",
-    handle: "@dzapoficial",
-    spreadsheetId: "1YCDYq4UiXwUdc8uDaYNzr6uBEZ8mJYEegdG81Rhz56Y",
-    tabHints: ["@DZAP", "DZAP", "Criação", "CC", "Content Calendar"]
-  },
-  {
-    name: "WeWrapIt",
-    handle: "@wewrapit",
-    spreadsheetId: "18l_NrviZr5pYhxmBrDRpHwybiLl8zinbhvCeblHvJuQ",
-    tabHints: ["@WeWrapIt", "WeWrapIt", "Criação", "CC", "Content Calendar"]
-  },
-  {
-    name: "MB Tax",
-    handle: "@mbtax",
-    spreadsheetId: "1I9xdCfxnUId7vKHYd9g20v1WB2w7VSgEtAXromoXb-I",
-    tabHints: ["@MB", "MB Tax", "Criação", "CC", "Content Calendar"]
-  },
-  {
-    name: "Lu IELTS",
-    handle: "@luielts",
-    spreadsheetId: "1jiGkY24wmwKKqmM4b8NCAFjvEA_X4sWcj8KycRi6VMU",
-    tabHints: ["@Lu", "IELTS", "Criação", "CC", "Content Calendar"]
-  },
-  {
-    name: "Pri TCF",
-    handle: "@pritcf",
-    spreadsheetId: "1RJ6za9NRHmjwsFF7RNRVO7mjuAmOAFSG2oGrNTrXrik",
-    tabHints: ["@Pri", "TCF", "Criação", "CC", "Content Calendar"]
-  },
-  {
-    name: "Theagentmiguel",
-    handle: "@theagentmiguel",
-    spreadsheetId: "1eXdX3R5JIUSeSHKSTHndcmPc_ZkyoZ0xaQRdVRlpwc0",
-    tabHints: ["@theagentmiguel", "agent", "Criação", "CC", "Content Calendar"]
-  },
-  {
-    name: "Leticia",
-    handle: "@leticia",
-    spreadsheetId: "1q6lhuyw-PAVR2PR6_DmLH5Dvo1wKww8k_EcFYptIQgs",
-    tabHints: ["@Leticia", "Leticia", "Criação", "CC", "Content Calendar"]
-  }
+  { key: "lakehouse", name: "Lakehouse", handle: "@lakehouse", spreadsheetId: "1gQwguAaoWHvysL45ADFpQHA8HOrQKJPDKZI5zEM-Vgw", tabHints: ["Content Calendar"] },
+  { key: "miguel", name: "Theagentmiguel", handle: "@theagentmiguel", spreadsheetId: "1eXdX3R5JIUSeSHKSTHndcmPc_ZkyoZ0xaQRdVRlpwc0", tabHints: ["Content Calendar", "@theagentmiguel", "agent", "Criação", "CC"] },
+  { key: "onpod", name: "OnPod", handle: "@onpod", spreadsheetId: "1SKFYWUTu0Nfb_UjbLkeZECe4f9RY6fEfCk5clwm1Bwo", tabHints: ["Content Calendar"] },
+  { key: "wewrapit", name: "WeWrapIt", handle: "@wewrapit", spreadsheetId: "18l_NrviZr5pYhxmBrDRpHwybiLl8zinbhvCeblHvJuQ", tabHints: ["Content Calendar", "@WeWrapIt", "WeWrapIt", "Criação", "CC"] },
+  { key: "mbtax", name: "MB Tax", handle: "@mbtax", spreadsheetId: "1I9xdCfxnUId7vKHYd9g20v1WB2w7VSgEtAXromoXb-I", tabHints: ["Content Calendar", "@MB", "MB Tax", "Criação", "CC"] },
+  { key: "dzap", name: "DZAP", handle: "@dzapoficial", spreadsheetId: "1YCDYq4UiXwUdc8uDaYNzr6uBEZ8mJYEegdG81Rhz56Y", tabHints: ["Criação de conteúdo", "@DZAP", "DZAP", "Criação", "CC", "Content Calendar"] },
+  { key: "pritcf", name: "Pri TCF", handle: "@pritcf", spreadsheetId: "1RJ6za9NRHmjwsFF7RNRVO7mjuAmOAFSG2oGrNTrXrik", tabHints: ["Criação de conteúdo", "@Pri", "TCF", "Criação", "CC", "Content Calendar"] },
+  { key: "rcs", name: "RCS", handle: "@RealContentStrategy", spreadsheetId: "1v9J5Gk_606DWr4u_NvEMRd-TSh17rZ_I9QQJQY2dNxY", tabHints: ["@RealContentStrategy", "CC", "Content Calendar", "Criação"] },
+  { key: "luielts", name: "Lu IELTS", handle: "@luielts", spreadsheetId: "1jiGkY24wmwKKqmM4b8NCAFjvEA_X4sWcj8KycRi6VMU", tabHints: ["Criação de conteúdo", "@Lu", "IELTS", "Criação", "CC", "Content Calendar"] },
+  { key: "leticia", name: "Leticia", handle: "@leticia", spreadsheetId: "1q6lhuyw-PAVR2PR6_DmLH5Dvo1wKww8k_EcFYptIQgs", tabHints: ["@Leticia", "Leticia", "Criação", "CC", "Content Calendar"] }
 ];
+
 // ============================================================
 // ETAPAS DO FLUXO DE PRODUÇÃO (categorias do painel)
 // ============================================================
@@ -72,21 +38,248 @@ const CATEGORIES = {
   outros:             "Não é etapa de vídeo (blog, arquivado, cancelado, referência etc.)"
 };
 
-const AI_MODEL = "claude-haiku-5-5";
+
+
+const AI_MODEL = "claude-haiku-5-5";          // classificação de status
+const AI_MODEL_ANALYSIS = "claude-sonnet-5-5"; // análise da semana
 const MAP_SHEET_NAME = "Mapa de Status";
+const CACHE_MINUTES = 15;
 
 // ============================================================
-// FUNÇÃO PRINCIPAL - chamada pelo painel via fetch()
+// ROTEADOR
 // ============================================================
 function doGet(e) {
-  let result;
+  const p = (e && e.parameter) || {};
+  if (!p.action) return json(legacyData());           // painéis antigos
+  return json(handle(p.action, p, p.pw));
+}
+function doPost(e) {
+  let body = {};
+  try { body = JSON.parse(e.postData.contents || "{}"); } catch (err) { return json({ ok: false, error: "corpo inválido" }); }
+  return json(handle(body.action, body, body.pw));
+}
+function json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+function legacyData() {
+  try { return getAllClientsData(); }
+  catch (error) { return { success: false, error: error.message, timestamp: new Date().toISOString() }; }
+}
+function handle(action, p, pw) {
+  const expected = PropertiesService.getScriptProperties().getProperty("TEAM_PASSWORD");
+  if (!expected) return { ok: false, code: "no_password", error: "Defina TEAM_PASSWORD nas propriedades do script." };
+  if (String(pw || "") !== expected) return { ok: false, code: "bad_password", error: "Senha incorreta." };
   try {
-    result = getAllClientsData();
-  } catch (error) {
-    result = { success: false, error: error.message, timestamp: new Date().toISOString() };
+    switch (action) {
+      case "ping": return { ok: true };
+      case "data": return { ok: true, data: getDataV3(p.refresh === "1" || p.refresh === true), tasks: listTasks(), ai: latestAI() };
+      case "tasks": return { ok: true, tasks: listTasks(), ai: latestAI() };
+      case "task_add": return { ok: true, task: addTask(p.task || {}) };
+      case "task_update": return { ok: true, task: updateTask(p.id, p.patch || {}) };
+      case "task_delete": deleteTask(p.id); return { ok: true };
+      case "tasks_import": return { ok: true, count: importTasks(p.tasks || []) };
+      case "ai": return { ok: true, ai: runAnalysis(String(p.prompt || "")) };
+      default: return { ok: false, error: "ação desconhecida" };
+    }
+  } catch (err) {
+    return { ok: false, error: err.message };
   }
-  return ContentService.createTextOutput(JSON.stringify(result))
-    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// ============================================================
+// DADOS v3: todas as linhas do calendário de cada cliente
+// ============================================================
+function getDataV3(refresh) {
+  const cache = CacheService.getScriptCache();
+  if (!refresh) {
+    const meta = cache.get("v3_meta");
+    if (meta) {
+      const n = Number(meta.split("|")[0]);
+      const parts = cache.getAll(Array.from({ length: n }, (_, i) => "v3_" + i));
+      const chunks = [];
+      for (let i = 0; i < n; i++) { if (!parts["v3_" + i]) { chunks.length = 0; break; } chunks.push(parts["v3_" + i]); }
+      if (chunks.length === n) return JSON.parse(chunks.join(""));
+    }
+  }
+  const statusMap = loadStatusMap();
+  const raws = CLIENTS.map(c => { try { return { c, r: readClientRowsV3(c) }; } catch (e) { return { c, error: e.message }; } });
+  const unknown = {};
+  raws.forEach(x => (x.r ? x.r.rows : []).forEach(p => {
+    if (!p.statusRaw) return;
+    const k = statusKey(p.statusRaw);
+    if (!statusMap[k] && !unknown[k]) unknown[k] = { status: p.statusRaw, client: x.c.name, examples: p.title ? [p.title.slice(0, 80)] : [] };
+  }));
+  if (Object.keys(unknown).length) registerNewStatuses(Object.values(unknown), statusMap);
+  const clients = raws.map(x => {
+    if (!x.r) return { key: x.c.key, name: x.c.name, spreadsheetId: x.c.spreadsheetId, rows: [], error: x.error };
+    x.r.rows.forEach(p => { const m = statusMap[statusKey(p.statusRaw)]; p.status = p.statusRaw ? (m ? m.categoria : ruleCategory(p.statusRaw)) : ""; });
+    return { key: x.c.key, name: x.c.name, spreadsheetId: x.c.spreadsheetId, sheetName: x.r.sheetName, gid: x.r.gid, rows: x.r.rows, error: null };
+  });
+  const out = { at: new Date().toISOString(), categories: CATEGORIES, statusMapUrl: getMapSpreadsheet().getUrl(), clients };
+  const str = JSON.stringify(out);
+  const size = 90000, n = Math.ceil(str.length / size), put = {};
+  for (let i = 0; i < n; i++) put["v3_" + i] = str.slice(i * size, (i + 1) * size);
+  try { cache.putAll(put, CACHE_MINUTES * 60); cache.put("v3_meta", n + "|" + out.at, CACHE_MINUTES * 60); } catch (e) {}
+  return out;
+}
+
+function readClientRowsV3(client) {
+  const ss = SpreadsheetApp.openById(client.spreadsheetId);
+  const tz = ss.getSpreadsheetTimeZone();
+  const sheet = findContentCalendarSheet(ss, client.tabHints);
+  if (!sheet) throw new Error("Aba do calendário não encontrada");
+  const data = sheet.getDataRange().getValues();
+  if (data.length < 2) return { sheetName: sheet.getName(), gid: sheet.getSheetId(), rows: [] };
+  let h = -1;
+  for (let i = 0; i < Math.min(6, data.length); i++) if (data[i].some(c => String(c).toLowerCase().trim() === "status")) { h = i; break; }
+  if (h < 0) throw new Error("Coluna Status não encontrada");
+  const head = data[h].map(c => String(c).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim());
+  const find = (re, not) => head.findIndex(x => re.test(x) && !(not && not.test(x)));
+  const col = {
+    date: find(/(posting|post|publish).*date|data.*(postagem|publica)|^data$/),
+    delivery: find(/^delivery|data.*entrega|^prazo/),
+    status: head.indexOf("status"),
+    editor: find(/^edit(or|ora)\b/, /paym|pagam/),
+    category: find(/^categor/),
+    title: find(/type of post|^titulo|^title|^tema|nome do (video|post)|^post$/),
+    script: find(/script|roteiro|conteudo/),
+    raw: find(/^raw|bruto|^grava/),
+    edited: find(/^edited|^editado|video final/),
+    ig: find(/ig link|instagram|link (do )?(ig|post)/)
+  };
+  const n = data.length - h - 1;
+  const links = {};
+  ["raw", "edited", "ig"].forEach(k => {
+    if (col[k] < 0 || n <= 0) return;
+    links[k] = sheet.getRange(h + 2, col[k] + 1, n, 1).getRichTextValues().map(r => {
+      const rt = r[0]; if (!rt) return "";
+      let url = rt.getLinkUrl();
+      if (!url) { const run = rt.getRuns().find(x => x.getLinkUrl()); url = run ? run.getLinkUrl() : ""; }
+      if (!url) { const m = String(rt.getText()).match(/https:\/\/\S+/); url = m ? m[0] : ""; }
+      return url || "";
+    });
+  });
+  const fmt = v => { const d = parseDate(v); return d ? Utilities.formatDate(d, tz, "yyyy-MM-dd") : ""; };
+  const txt = (row, c) => c >= 0 ? String(row[c] == null ? "" : row[c]).trim() : "";
+  const rows = [];
+  for (let i = h + 1; i < data.length; i++) {
+    const r = data[i], j = i - h - 1;
+    const statusRaw = txt(r, col.status);
+    const title = txt(r, col.title) || txt(r, col.script).slice(0, 120);
+    if (!statusRaw && !title) continue;
+    rows.push({
+      row: i + 1, date: col.date >= 0 ? fmt(r[col.date]) : "", delivery: col.delivery >= 0 ? fmt(r[col.delivery]) : "",
+      statusRaw, title: title.slice(0, 160), category: txt(r, col.category), editor: txt(r, col.editor),
+      raw: txt(r, col.raw).slice(0, 80), rawLink: links.raw ? links.raw[j] : "", editedLink: links.edited ? links.edited[j] : "", igLink: links.ig ? links.ig[j] : ""
+    });
+  }
+  return { sheetName: sheet.getName(), gid: sheet.getSheetId(), rows };
+}
+
+// ============================================================
+// PLANILHA DE DADOS DO PAINEL (atividades e análises)
+// ============================================================
+const TASK_COLS = ["id", "text", "owner", "client", "due", "status", "created", "meeting", "done_at", "updated"];
+function getDataSpreadsheet() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty("PANEL_DATA_ID");
+  if (id) { try { return SpreadsheetApp.openById(id); } catch (e) {} }
+  const ss = SpreadsheetApp.create("RCS Command Center – Dados");
+  const t = ss.getSheets()[0]; t.setName("Atividades");
+  t.getRange(1, 1, 1, TASK_COLS.length).setValues([TASK_COLS]).setFontWeight("bold"); t.setFrozenRows(1);
+  const a = ss.insertSheet("IA"); a.getRange(1, 1, 1, 2).setValues([["quando", "json"]]).setFontWeight("bold");
+  props.setProperty("PANEL_DATA_ID", ss.getId());
+  return ss;
+}
+function taskSheet() { return getDataSpreadsheet().getSheetByName("Atividades"); }
+function listTasks() {
+  const sh = taskSheet(); const last = sh.getLastRow(); if (last < 2) return [];
+  return sh.getRange(2, 1, last - 1, TASK_COLS.length).getDisplayValues()
+    .filter(r => r[0]).map(r => Object.fromEntries(TASK_COLS.map((k, i) => [k, r[i]])));
+}
+function cleanTask(t) {
+  const out = {};
+  ["text", "owner", "client", "due", "status", "meeting"].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 400); });
+  if (out.status && ["todo", "doing", "done"].indexOf(out.status) < 0) out.status = "todo";
+  if (out.due && !/^\d{4}-\d{2}-\d{2}$/.test(out.due)) out.due = "";
+  return out;
+}
+function withLock(fn) {
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function addTask(t) {
+  return withLock(() => {
+    const c = cleanTask(t); const now = String(Date.now());
+    const task = { id: "t" + now + Math.floor(Math.random() * 1000), text: c.text || "", owner: c.owner || "", client: c.client || "", due: c.due || "",
+      status: c.status || "todo", created: now, meeting: c.meeting || "", done_at: "", updated: now };
+    if (!task.text) throw new Error("Atividade sem texto");
+    const sh = taskSheet(); sh.getRange(sh.getLastRow() + 1, 1, 1, TASK_COLS.length).setNumberFormat("@").setValues([TASK_COLS.map(k => task[k])]);
+    return task;
+  });
+}
+function findTaskRow(sh, id) {
+  const last = sh.getLastRow(); if (last < 2) return -1;
+  const ids = sh.getRange(2, 1, last - 1, 1).getDisplayValues().map(r => r[0]);
+  const i = ids.indexOf(String(id)); return i < 0 ? -1 : i + 2;
+}
+function updateTask(id, patch) {
+  return withLock(() => {
+    const sh = taskSheet(); const r = findTaskRow(sh, id); if (r < 0) throw new Error("Atividade não encontrada");
+    const cur = Object.fromEntries(TASK_COLS.map((k, i) => [k, sh.getRange(r, 1, 1, TASK_COLS.length).getDisplayValues()[0][i]]));
+    const c = cleanTask(patch); Object.assign(cur, c);
+    if (c.status === "done" && !cur.done_at) cur.done_at = String(Date.now());
+    if (c.status && c.status !== "done") cur.done_at = "";
+    cur.updated = String(Date.now());
+    sh.getRange(r, 1, 1, TASK_COLS.length).setNumberFormat("@").setValues([TASK_COLS.map(k => cur[k])]);
+    return cur;
+  });
+}
+function deleteTask(id) {
+  withLock(() => { const sh = taskSheet(); const r = findTaskRow(sh, id); if (r > 0) sh.deleteRow(r); });
+}
+function importTasks(tasks) {
+  return withLock(() => {
+    const sh = taskSheet(); const existing = listTasks().map(t => t.id);
+    const rows = tasks.filter(t => t && t.id && existing.indexOf(String(t.id)) < 0).map(t => {
+      const c = cleanTask(t); return [String(t.id), c.text || "", c.owner || "", c.client || "", c.due || "", c.status || "todo", String(t.created || Date.now()), c.meeting || "", String(t.done_at || ""), String(Date.now())];
+    });
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, TASK_COLS.length).setNumberFormat("@").setValues(rows);
+    return rows.length;
+  });
+}
+
+// ============================================================
+// ANÁLISE DA IA (prompt montado pelo painel)
+// ============================================================
+function latestAI() {
+  const sh = getDataSpreadsheet().getSheetByName("IA"); const last = sh.getLastRow(); if (last < 2) return null;
+  const r = sh.getRange(last, 1, 1, 2).getValues()[0];
+  try { return { at: Number(r[0]), result: JSON.parse(r[1]) }; } catch (e) { return null; }
+}
+function runAnalysis(prompt) {
+  if (!prompt || prompt.length > 200000) throw new Error("Prompt inválido");
+  const key = PropertiesService.getScriptProperties().getProperty("ANTHROPIC_API_KEY");
+  if (!key) throw new Error("Defina ANTHROPIC_API_KEY nas propriedades do script.");
+  const res = UrlFetchApp.fetch("https://api.anthropic.com/v1/messages", {
+    method: "post", contentType: "application/json", muteHttpExceptions: true,
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
+    payload: JSON.stringify({ model: AI_MODEL_ANALYSIS, max_tokens: 3000, messages: [{ role: "user", content: prompt }] })
+  });
+  if (res.getResponseCode() !== 200) throw new Error("IA respondeu " + res.getResponseCode() + ": " + res.getContentText().slice(0, 200));
+  const text = JSON.parse(res.getContentText()).content.map(c => c.text || "").join("");
+  const result = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  const at = Date.now();
+  getDataSpreadsheet().getSheetByName("IA").appendRow([at, JSON.stringify(result)]);
+  return { at, result };
+}
+
+// Rodar uma vez no editor depois de colar esta versão: cria a planilha de dados e testa a leitura
+function setupV3() {
+  const ss = getDataSpreadsheet();
+  const d = getDataV3(true);
+  Logger.log("Planilha de dados: " + ss.getUrl());
+  Logger.log("Clientes lidos: " + d.clients.map(c => c.name + "=" + c.rows.length + (c.error ? " (" + c.error + ")" : "")).join(", "));
 }
 
 // ============================================================
