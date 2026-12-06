@@ -257,18 +257,31 @@ function latestAI() {
   const r = sh.getRange(last, 1, 1, 2).getValues()[0];
   try { return { at: Number(r[0]), result: JSON.parse(r[1]) }; } catch (e) { return null; }
 }
-function runAnalysis(prompt) {
-  if (!prompt || prompt.length > 200000) throw new Error("Prompt inválido");
+function callClaude(model, prompt, maxTokens) {
   const key = PropertiesService.getScriptProperties().getProperty("ANTHROPIC_API_KEY");
   if (!key) throw new Error("Defina ANTHROPIC_API_KEY nas propriedades do script.");
   const res = UrlFetchApp.fetch("https://api.anthropic.com/v1/messages", {
     method: "post", contentType: "application/json", muteHttpExceptions: true,
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
-    payload: JSON.stringify({ model: AI_MODEL_ANALYSIS, max_tokens: 3000, messages: [{ role: "user", content: prompt }] })
+    payload: JSON.stringify({ model: model, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] })
   });
   if (res.getResponseCode() !== 200) throw new Error("IA respondeu " + res.getResponseCode() + ": " + res.getContentText().slice(0, 200));
-  const text = JSON.parse(res.getContentText()).content.map(c => c.text || "").join("");
-  const result = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  return JSON.parse(res.getContentText()).content.map(c => c.text || "").join("");
+}
+function extractJson(text) {
+  const t = String(text).replace(/```(json)?/g, "");
+  return JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+}
+function runAnalysis(prompt) {
+  if (!prompt || prompt.length > 200000) throw new Error("Prompt inválido");
+  const text = callClaude(AI_MODEL_ANALYSIS, prompt + "\n\nIMPORTANTE: responda com JSON válido, sem comentários, sem texto fora do JSON, aspas duplas escapadas dentro dos textos.", 8000);
+  let result;
+  try { result = extractJson(text); }
+  catch (e) {
+    // conserta o JSON com uma segunda chamada curta
+    const fixed = callClaude(AI_MODEL, "Corrija este conteúdo para ser um JSON válido, mantendo o mesmo texto e estrutura. Responda só com o JSON corrigido.\n\n" + text, 8000);
+    result = extractJson(fixed);
+  }
   const at = Date.now();
   getDataSpreadsheet().getSheetByName("IA").appendRow([at, JSON.stringify(result)]);
   return { at, result };
