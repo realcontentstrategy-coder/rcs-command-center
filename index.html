@@ -111,6 +111,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 
 /* linha do tempo */
 .legend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--fg2);margin-bottom:12px}
+.legend .lg-group{display:inline-flex;gap:10px;align-items:center;padding:3px 10px;border:1px solid var(--border);border-radius:999px;background:var(--bg2)}
+.legend .lg-group b{font-weight:700;color:var(--fg)}
 .legend .sw{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:4px;border:1.5px solid}
 .tcard{margin-bottom:12px}
 .tc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
@@ -310,16 +312,16 @@ const CONTRACTS = { lakehouse:{d0:'2026-09-01', n:12}, miguel:{d0:'2026-09-02', 
 
 // etapas de produção: uma escala única para todos os clientes
 const STAGES = [
-  {k:'idea',      l:'Ideia',          c:'#ffffd9', s:'#b5b56e'},
-  {k:'script',    l:'Roteiro',        c:'#edf8b1', s:'#9aa54f'},
-  {k:'torecord',  l:'A gravar',       c:'#d9f0a3', s:'#7fa244'},
-  {k:'recorded',  l:'Gravado',        c:'#addd8e', s:'#5f9e5a'},
-  {k:'editing',   l:'Em edição',      c:'#7fcdbb', s:'#3a9884'},
-  {k:'edited',    l:'Revisão interna',c:'#41b6c4', s:'#2a8c99'},
-  {k:'client',    l:'Com o cliente',  c:'#1d91c0', s:'#1d91c0'},
-  {k:'approved',  l:'Aprovado',       c:'#225ea8', s:'#225ea8'},
-  {k:'scheduled', l:'Agendado',       c:'#253494', s:'#253494'},
-  {k:'posted',    l:'Postado',        c:'#081d58', s:'#081d58'},
+  {k:'idea',      l:'Ideia',          c:'#e5e7eb', s:'#9ca3af', g:'Pré-produção'},
+  {k:'script',    l:'Roteiro',        c:'#fde047', s:'#a16207', g:'Pré-produção'},
+  {k:'torecord',  l:'A gravar',       c:'#fb923c', s:'#c2410c', g:'Pré-produção'},
+  {k:'recorded',  l:'Gravado',        c:'#86efac', s:'#15803d', g:'Produção'},
+  {k:'editing',   l:'Em edição',      c:'#16a34a', s:'#14532d', g:'Produção'},
+  {k:'edited',    l:'Revisão interna',c:'#c4b5fd', s:'#6d28d9', g:'Aprovação'},
+  {k:'client',    l:'Com o cliente',  c:'#8b5cf6', s:'#5b21b6', g:'Aprovação'},
+  {k:'approved',  l:'Aprovado',       c:'#2563eb', s:'#1e3a8a', g:'Aprovação'},
+  {k:'scheduled', l:'Agendado',       c:'#22d3ee', s:'#0e7490', g:'Publicação'},
+  {k:'posted',    l:'Postado',        c:'#111827', s:'#111827', g:'Publicação'},
 ];
 const STAGE = Object.fromEntries(STAGES.map((x,i) => [x.k, {...x, i}]));
 STAGE.none = {k:'none', l:'Planejado', c:'none', s:'#8c959f', i:-1};
@@ -521,8 +523,9 @@ function buildAlerts(){
 }
 function buildLegends(){
   const sw = (fill, stroke, dash) => `<span class="sw" style="background:${fill};border-color:${stroke};${dash?'border-style:dashed':''}"></span>`;
-  const html = `<span>${sw('transparent','#8c959f',true)}Backlog (sem data)</span><span>${sw('transparent','#8c959f')}Planejado</span>`
-    + STAGES.map(x => `<span>${sw(x.c, x.s)}${x.l}</span>`).join('')
+  const groups = [...new Set(STAGES.map(x => x.g))];
+  const html = `<span>${sw('transparent','#8c959f',true)}Backlog</span><span>${sw('transparent','#8c959f')}Planejado</span>`
+    + groups.map(g => `<span class="lg-group"><b>${g}</b>${STAGES.filter(x => x.g === g).map(x => `<span>${sw(x.c, x.s)}${x.l}</span>`).join('')}</span>`).join('')
     + `<span>${sw('transparent','var(--red)')}Atrasado</span>`;
   $('legend-ov').innerHTML = html; $('legend-tl').innerHTML = html;
 }
