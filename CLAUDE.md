@@ -54,8 +54,9 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
   clasp push
   clasp deploy -i AKfycbwoiQpw0B0yMp-wPyxPj2SE9kSrDq8vBDlofYQMuzqsE_baQYhTw4PRslmnORXoehJzAQ -d "descrição"
   ```
-  `clasp` precisa de `clasp login` feito uma vez pelo Leo. Na primeira vez, rode `clasp pull` numa pasta temporária para pegar o `appsscript.json` real e conferir se o `Code.gs` do repo é igual ao publicado antes de dar push.
-- Depois de publicar, teste: `curl -sL "<API_URL>?action=ping"` deve responder `no_password`.
+  `clasp` precisa de `clasp login` feito uma vez pelo Leo. Configuração inicial feita em 06/12/2026: `appsscript.json` real está em `apps-script/` e o código publicado conferia com o repo.
+- Depois de publicar, teste: `curl -sL "<API_URL>?action=ping"` deve responder `bad_password` (servidor no ar, senha configurada). `no_password` significa que `TEAM_PASSWORD` sumiu das propriedades.
+- O `clasp clone` baixa o código como `Code.js`; no repo ele fica como `Code.gs` (o clasp envia os dois do mesmo jeito).
 
 ## Testar antes de publicar
 Abra `index.html` localmente com um servidor simples (`python3 -m http.server`) e um mock da API. Confira no navegador: login, visão geral, linha do tempo (zoom, rolagem, ciclo), atividades. Verifique a largura de celular.
