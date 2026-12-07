@@ -51,6 +51,7 @@
       const filmed = ['filmado', 'em_edicao', 'revisao_interna', 'aguardando_cliente', 'aprovado', 'agendado', 'postado'].includes(cat);
       rows.push({
         row: n + 1, date: date ? ymd(date) : '', delivery: date && !['postado', 'agendado'].includes(cat) ? ymd(add(date, -3)) : '',
+        delivered: date && filmed && !['filmado', 'em_edicao'].includes(cat) && !opts.noDelivered ? ymd(add(date, -4)) : '',
         statusRaw: pick(STATUS_TEXT[cat]), status: cat,
         title: `[teste] ${pick(TOPICS)} #${String(n).padStart(2, '0')}`, category: pick(['Reels', 'Carrossel', 'Story']),
         editor: filmed && !opts.noEditor ? pick(EDITORS) : '',
@@ -69,17 +70,31 @@
       ['filmado', -2, 14], ['a_gravar', 2, 16], ['roteiro', 6, 22], ['ideia', 10, 28]];
     pipeline.forEach(([cat, from, to]) => {
       const k = 1 + Math.floor(r() * 2);
-      for (let i = 0; i < k; i++) push(cat, add(today, from + Math.floor(r() * (to - from + 1))), { noEditor: cat === 'filmado' && i === 0 });
+      for (let i = 0; i < k; i++) push(cat, add(today, from + Math.floor(r() * (to - from + 1))), { noEditor: cat === 'filmado' && i === 0, noDelivered: cat === 'aguardando_cliente' && i === 0 });
     });
     // backlog sem data e um cancelado (que o painel deve esconder)
     push('ideia', null); push('roteiro', null); push('outros', add(today, 3));
     return rows;
   }
 
+  const SCRIPT_IDEAS = ['Como escolher o primeiro tema', 'O que ninguém conta sobre o processo', 'Rotina de uma semana real', 'Perguntas que chegam toda semana',
+    'Comparando duas opções lado a lado', 'O erro que mais atrasa resultados'];
+  function scripts(c, r) {
+    if (c.key === 'dzap') return { folder: null, parent: 'Documents', docs: [] };            // cliente sem pasta de roteiros
+    if (c.key === 'rcs') return { folder: null, docs: [], error: 'sem permissão (teste)' };  // erro de leitura
+    const folder = { name: 'Script Docs (teste)', url: 'https://example.com/pasta/' + c.key };
+    const n0 = 1 + Math.floor(r() * 3);
+    const doc = (mes, list) => ({ id: c.key + mes, name: `RCS_Scripts_${c.name}_${mes}_2026 (teste)`, url: 'https://example.com/doc/' + c.key + mes, updated: new Date().toISOString(), scripts: list });
+    const inSheet = TOPICS.slice(0, 4).map((t, i) => ({ n: i + 1, title: t, mark: '✅' }));
+    const outSheet = SCRIPT_IDEAS.slice(0, n0 + 2).map((t, i) => ({ n: 20 + i, title: t, mark: i === 0 ? '➡️' : '' }));
+    return { folder, docs: [doc('November', inSheet), doc('December', outSheet)] };
+  }
+
   function data() {
     const clients = CLIENTS.map((c, i) => ({
       key: c.key, name: c.name, spreadsheetId: 'teste', sheetName: 'Content Calendar (teste)', gid: 0,
-      rows: clientRows(c, rng(SEED * 1000 + i)), error: null,
+      hasDelivered: ['lakehouse', 'miguel', 'onpod'].includes(c.key),
+      rows: clientRows(c, rng(SEED * 1000 + i)), scripts: scripts(c, rng(SEED * 7000 + i)), error: null,
     }));
     return { at: new Date().toISOString(), categories: CATEGORIES, statusMapUrl: 'https://example.com/mapa-de-status', clients };
   }

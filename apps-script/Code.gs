@@ -113,7 +113,9 @@ function getDataV3(refresh) {
   const clients = raws.map(x => {
     if (!x.r) return { key: x.c.key, name: x.c.name, spreadsheetId: x.c.spreadsheetId, rows: [], error: x.error };
     x.r.rows.forEach(p => { const m = statusMap[statusKey(p.statusRaw)]; p.status = p.statusRaw ? (m ? m.categoria : ruleCategory(p.statusRaw)) : ""; });
-    return { key: x.c.key, name: x.c.name, spreadsheetId: x.c.spreadsheetId, sheetName: x.r.sheetName, gid: x.r.gid, rows: x.r.rows, error: null };
+    let scripts;
+    try { scripts = readScriptDocs(x.c.spreadsheetId); } catch (e) { scripts = { folder: null, docs: [], error: e.message }; }
+    return { key: x.c.key, name: x.c.name, spreadsheetId: x.c.spreadsheetId, sheetName: x.r.sheetName, gid: x.r.gid, hasDelivered: !!x.r.hasDelivered, rows: x.r.rows, scripts, error: null };
   });
   const out = { at: new Date().toISOString(), categories: CATEGORIES, statusMapUrl: getMapSpreadsheet().getUrl(), clients };
   const str = JSON.stringify(out);
@@ -137,7 +139,8 @@ function readClientRowsV3(client) {
   const find = (re, not) => head.findIndex(x => re.test(x) && !(not && not.test(x)));
   const col = {
     date: find(/(posting|post|publish).*date|data.*(postagem|publica)|^data$/),
-    delivery: find(/^delivery|data.*entrega|^prazo/),
+    delivered: find(/date it was delivered|delivered (on|at|date)|entregue em|data (em que foi |real (de|da) )?entreg(ue|a real)|^entregue$/),
+    delivery: find(/^delivery|data.*entrega|^prazo/, /date it was delivered|delivered (on|at|date)|entregue em|entregue$|entrega real/),
     status: head.indexOf("status"),
     editor: find(/^edit(or|ora)\b/, /paym|pagam/),
     category: find(/^categor/),
@@ -169,11 +172,53 @@ function readClientRowsV3(client) {
     if (!statusRaw && !title) continue;
     rows.push({
       row: i + 1, date: col.date >= 0 ? fmt(r[col.date]) : "", delivery: col.delivery >= 0 ? fmt(r[col.delivery]) : "",
+      delivered: col.delivered >= 0 ? fmt(r[col.delivered]) : "",
       statusRaw, title: title.slice(0, 160), category: txt(r, col.category), editor: txt(r, col.editor),
       raw: txt(r, col.raw).slice(0, 80), rawLink: links.raw ? links.raw[j] : "", editedLink: links.edited ? links.edited[j] : "", igLink: links.ig ? links.ig[j] : ""
     });
   }
-  return { sheetName: sheet.getName(), gid: sheet.getSheetId(), rows };
+  return { sheetName: sheet.getName(), gid: sheet.getSheetId(), hasDelivered: col.delivered >= 0, rows };
+}
+
+// ============================================================
+// ROTEIROS NO DRIVE: pasta "Script Docs" ao lado da planilha do cliente
+// Devolve os documentos e as linhas "Script N: título" de cada um, sem interpretar.
+// Precisa da permissão de leitura do Drive (rodar autorizarLeituraDoDrive uma vez no editor).
+// ============================================================
+function readScriptDocs(spreadsheetId) {
+  const parents = DriveApp.getFileById(spreadsheetId).getParents();
+  if (!parents.hasNext()) return { folder: null, docs: [] };
+  const parent = parents.next();
+  let folder = null;
+  const it = parent.getFolders();
+  while (it.hasNext()) { const f = it.next(); if (/script/i.test(f.getName())) { folder = f; break; } }
+  if (!folder) return { folder: null, parent: parent.getName(), docs: [] };
+  const files = [];
+  const fi = folder.getFilesByType(MimeType.GOOGLE_DOCS);
+  while (fi.hasNext()) files.push(fi.next());
+  files.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
+  const token = ScriptApp.getOAuthToken();
+  const docs = files.slice(0, 20).map(f => {
+    const doc = { id: f.getId(), name: f.getName(), url: f.getUrl(), updated: f.getLastUpdated().toISOString(), scripts: [] };
+    const res = UrlFetchApp.fetch("https://www.googleapis.com/drive/v3/files/" + f.getId() + "/export?mimeType=text%2Fplain&supportsAllDrives=true",
+      { headers: { Authorization: "Bearer " + token }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) { doc.error = "Não deu para ler (" + res.getResponseCode() + ")"; return doc; }
+    const seen = {};
+    res.getContentText().split(/\r?\n/).forEach(line => {
+      const m = line.match(/^\s*([^A-Za-z0-9]{0,12}?)\s*script\s*(\d+)\s*[:.\-–—]\s*(.{2,})$/i);
+      if (!m || seen[m[2]]) return;
+      seen[m[2]] = true;
+      doc.scripts.push({ n: Number(m[2]), title: m[3].replace(/\*+/g, "").trim().slice(0, 160), mark: m[1].replace(/\s+/g, "") });
+    });
+    return doc;
+  });
+  return { folder: { name: folder.getName(), url: folder.getUrl() }, docs };
+}
+
+// Rodar UMA vez no editor do Apps Script (botão Executar) para dar ao painel a permissão de ler o Drive.
+function autorizarLeituraDoDrive() {
+  const r = readScriptDocs(CLIENTS[0].spreadsheetId);
+  Logger.log("Pasta: " + (r.folder ? r.folder.name : "não encontrada") + " · documentos: " + r.docs.length);
 }
 
 // ============================================================

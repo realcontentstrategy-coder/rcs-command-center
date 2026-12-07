@@ -8,7 +8,7 @@ function timelineCard(s, ctx){
   const facts = [
     cyc,
     fact('Atrasados', c.overdue.length, c.overdue.length?'red':''),
-    fact('Backlog', c.backlog.length),
+    fact('Backlog', c.backlog.length + (c.scriptsOut.length ? ` + ${c.scriptsOut.length} roteiros` : '')),
     c.toApprove.length ? fact('Revisão interna', c.toApprove.length) : '',
     c.withClient.length ? fact('Com o cliente', c.withClient.length) : '',
     c.cm && !c.cm.monthly ? fact('1º post', lateFirst>0?'+'+lateFirst+'d':'no prazo', lateFirst>0?'orange':'') : '',
@@ -52,7 +52,7 @@ function drawTimeline(box){
   box.dataset.w = Math.round(box.clientWidth);
   const narrow = box.clientWidth < 560, GREY = '#8c959f', DARK = '#57606a', AM = '#d4a72c';
   const {start, end, dated, c, m} = tlRange(key);
-  const backlog = c.backlog;
+  const backlog = c.backlog, docs = c.scriptsOut, blTotal = backlog.length + docs.length;
   const days = Math.max(1, dkey(end) - dkey(start));
   const fit = W / days;
   const ppd = ZOOM[key] ? Math.max(fit, ZOOM[key]) : Math.max(fit, 7);
@@ -66,8 +66,8 @@ function drawTimeline(box){
   const per = {}; dated.forEach(r => { const k = dkey(r._date); per[k] = (per[k]||0) + 1; });
   const maxStack = Math.max(1, ...Object.values(per));
   const stackH = Math.min(maxStack, 6) * 11;
-  const BW = backlog.length ? (narrow ? 64 : 128) : 0;
-  const bCols = Math.max(1, Math.floor((BW - 10) / 15)), bRows = Math.ceil(backlog.length / bCols);
+  const BW = narrow ? 64 : 128;
+  const bCols = Math.max(1, Math.floor((BW - 10) / 15)), bRows = Math.max(1, Math.ceil(blTotal / bCols));
   const H = Math.max((m ? 192 : 92) + Math.max(0, stackH - 33), 44 + bRows * 15);
   let h = '', lab = '';
   const txt = (x,y,t,o={}) => `<text x="${x}" y="${y}" font-size="${o.size||11}" font-weight="${o.w||500}" fill="${o.fill||'currentColor'}" opacity="${o.op??.7}" text-anchor="${o.anchor||'start'}" dominant-baseline="middle">${esc(t)}</text>`;
@@ -116,7 +116,15 @@ function drawTimeline(box){
   };
   const used = {};
   dated.forEach(r => { const k = dkey(r._date); const i = used[k] = (used[k] || 0) + 1; dot(r, X(r._date), yPosts - (Math.min(i,6)-1) * 11 + (m ? 0 : 8), false, 'main'); });
-  if (BW) { bl += txt(4, 12, `Backlog ${backlog.length}`, {w:700, size:10, op:.75}); backlog.forEach((r, i) => dot(r, 10 + (i % bCols) * 15, 30 + Math.floor(i / bCols) * 15, true, 'bl')); }
+  bl += txt(4, 12, `Backlog ${blTotal}`, {w:700, size:10, op:.75});
+  backlog.forEach((r, i) => dot(r, 10 + (i % bCols) * 15, 30 + Math.floor(i / bCols) * 15, true, 'bl'));
+  docs.forEach((sc, j) => {   // roteiros escritos no Drive que ainda não estão na planilha
+    const i = backlog.length + j, x = 10 + (i % bCols) * 15, y = 30 + Math.floor(i / bCols) * 15;
+    items.push({sc, x, y, into:'bl'});
+    bl += `<circle cx="${x}" cy="${y}" r="5.2" fill="${DOC_FILL}" stroke="${DOC_STROKE}" stroke-width="1.5" stroke-dasharray="2.2 1.8"/><circle class="hit" data-i="${items.length-1}" cx="${x}" cy="${y}" r="7" fill="transparent"/>`;
+  });
+  if (!blTotal) bl += txt(BW/2, 31, '—', {size:11, op:.35, anchor:'middle'});
+  bl += `<rect class="hit" data-bl="1" x="0" y="0" width="${BW}" height="20" fill="transparent"/>`;
   const pays = [];
   if (m) m.pay.forEach((p,i) => {
     const xp = X(p.plan), xr = X(p.proj), yy = yPay + (m.monthly ? 0 : (i%2 ? 16 : 0));
@@ -132,7 +140,7 @@ function drawTimeline(box){
   const set = (sel, w, html) => { const v = box.querySelector(sel); v.setAttribute('viewBox', `0 0 ${w} ${H}`); v.setAttribute('width', w); v.setAttribute('height', H); v.innerHTML = html; };
   set('.tl-lab svg', narrow ? 50 : 86, lab);
   set('.tl-main', IW, h + hits);
-  if (BW) set('.tl-bl svg', BW, bl); else box.querySelector('.tl-bl').hidden = true;
+  set('.tl-bl svg', BW, bl);
   // rolagem: centraliza o ciclo escolhido ou deixa "hoje" à vista
   const sid = box.dataset.ctx + '-' + key;
   if (!sc.dataset.bound) { sc.dataset.bound = '1'; sc.addEventListener('scroll', () => { SCROLLPOS[sid] = sc.scrollLeft; }, {passive:true}); }
@@ -180,13 +188,32 @@ function onTimelineClick(e){
   if (!hit || !box) { closePop(); return false; }
   const d = TL.get(box); if (!d) return true;
   if (hit.dataset.i != null) {
-    const it = d.items[+hit.dataset.i]; if (!it) return true; const r = it.r;
+    const it = d.items[+hit.dataset.i]; if (!it) return true;
+    if (it.sc) {
+      const sc = it.sc, sd = srcOf(d.key)?.scripts;
+      showPop(box, `<h4>${esc(sc.mark ? sc.mark + ' ' : '')}Script ${sc.n}: ${esc(sc.title)}</h4>
+        <div class="muted">Roteiro escrito, ainda sem linha na planilha.</div>
+        <div class="rowl">Documento: ${linkCell(sc.doc.url, esc(sc.doc.name))}</div>
+        <div class="faint">Fonte: pasta ${sd?.folder ? linkCell(sd.folder.url, esc(sd.folder.name)) : '—'}${sc.mark ? ' · marcas como estão no documento' : ''}</div>`, e);
+      markSelected(box, it); return true;
+    }
+    const r = it.r;
     showPop(box, `<h4>${titleCell(r)}</h4>
       <div class="rowl">${statusBadge(r)} ${urgencyBadge(r)}</div>
-      <div class="muted">${r._date ? 'Postagem '+fmtDate(r._date) : 'Sem data de postagem'}${r._deliv ? ' · entrega '+fmtDate(r._deliv) : ''}</div>
+      <div class="muted">${r._date ? 'Postagem '+fmtDate(r._date) : 'Sem data de postagem'}${r._deliv ? ' · prazo de entrega '+fmtDate(r._deliv) : ''}${r._delivered ? ' · entregue '+fmtDate(r._delivered) : ''}</div>
+      ${rowIssues(r).map(x => `<div class="orange">⚠ ${esc(x.t)}</div>`).join('')}
       <div class="muted">Editor: ${r.editor ? esc(r.editor) : '—'} · bruto: ${hasRaw(r) ? 'sim' : '<b class="red">falta</b>'}</div>
       <div class="rowl"><a href="${esc(rowUrl(r))}" target="_blank" rel="noopener">Abrir na planilha</a>${safeUrl(r.editedLink)?` · ${linkCell(r.editedLink,'Editado')}`:''}${safeUrl(r.igLink)?` · ${linkCell(r.igLink,'Instagram')}`:''}</div>`, e);
     markSelected(box, it);
+  } else if (hit.dataset.bl) {
+    const sd = srcOf(d.key)?.scripts, c = clientStats(srcOf(d.key));
+    const docsHtml = !sd ? 'Leitura do Drive ainda não disponível.'
+      : sd.error ? `Não deu para ler a pasta de roteiros: ${esc(sd.error)}`
+      : !sd.folder ? 'Nenhuma pasta "Script Docs" ao lado da planilha deste cliente.'
+      : `Pasta ${linkCell(sd.folder.url, esc(sd.folder.name))}:<ul>${sd.docs.map(doc => `<li>${linkCell(doc.url, esc(doc.name))} <span class="faint">${doc.error ? esc(doc.error) : (doc.scripts.length + ' roteiro(s); ' + c.scriptsOut.filter(x => x.doc.id === doc.id).length + ' fora da planilha')}</span></li>`).join('') || '<li class="faint">pasta vazia</li>'}</ul>`;
+    showPop(box, `<h4>Backlog · ${c.backlog.length + c.scriptsOut.length}</h4>
+      <div class="muted">${c.backlog.length} conteúdo(s) da planilha sem data de postagem.</div>
+      <div class="muted" style="margin-top:6px">${c.scriptsOut.length} roteiro(s) escritos fora da planilha. Documentos considerados:</div><div>${docsHtml}</div>`, e);
   } else if (hit.dataset.p != null) {
     const p = d.pays[+hit.dataset.p]; const late = Math.round((p.proj - p.plan)/DAY);
     showPop(box, `<h4>${p.i}º pagamento</h4>
@@ -195,15 +222,15 @@ function onTimelineClick(e){
   return true;
 }
 
-function fullTable(rows, withClient){
+function fullTable(rows, withClient, badge = urgencyBadge){
   const head = `<thead><tr><th>Prazo</th>${withClient?'<th>Cliente</th>':''}<th>Postagem</th><th>Conteúdo</th><th>Editor</th><th>Status</th><th>Entrega</th><th>Bruto</th><th>Editado</th><th>IG</th></tr></thead>`;
   const body = rows.map(r => `<tr class="${urgencyClass(urgencyOf(r))}">
-    <td>${urgencyBadge(r)}</td>${withClient?`<td>${clientPill(r)}</td>`:''}
+    <td>${badge(r)}</td>${withClient?`<td>${clientPill(r)}</td>`:''}
     <td style="white-space:nowrap">${fmtDate(r._date)}</td>
     <td style="min-width:200px;max-width:320px">${titleCell(r)}</td>
     <td>${r.editor ? esc(r.editor) : '<span class="faint">—</span>'}</td>
-    <td>${statusBadge(r)}</td>
-    <td style="white-space:nowrap">${fmtDate(r._deliv)}</td>
+    <td>${statusBadge(r)} ${issueBadge(r)}</td>
+    <td style="white-space:nowrap">${fmtDate(r._deliv)}${r._delivered ? `<div class="faint">entregue ${fmtDate(r._delivered)}</div>` : ''}</td>
     <td>${hasRaw(r) ? (safeUrl(r.rawLink) ? linkCell(r.rawLink,'Sim') : 'Sim') : '<span class="faint">—</span>'}</td>
     <td>${linkCell(r.editedLink)}</td><td>${linkCell(r.igLink)}</td></tr>`).join('');
   return `<div class="tbl-wrap"><table>${head}<tbody>${body}</tbody></table></div>`;

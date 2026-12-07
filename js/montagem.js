@@ -7,7 +7,7 @@ function buildAll(){
     if (!enabled[s.key]) return;
     (STATE[s.key].rows || []).forEach(r => {
       let ns = r.cat ? (CAT_TO_STAGE[r.cat] || normalizeStatus(r.status)) : normalizeStatus(r.status); if (ns === 'canceled') return;
-      const row = {...r, _client:s.name, _key:s.key, _date:parseDate(r.postingDate), _deliv:parseDate(r.deliveryDate)};
+      const row = {...r, _client:s.name, _key:s.key, _date:parseDate(r.postingDate), _deliv:parseDate(r.deliveryDate), _delivered:parseDate(r.deliveredDate)};
       if (ns === 'none' && hasRaw(row)) ns = 'recorded';
       row._ns = ns; ALL.push(row);
     });
@@ -41,7 +41,7 @@ function buildAlerts(){
 function buildLegends(){
   const sw = (fill, stroke, dash) => `<span class="sw" style="background:${fill};border-color:${stroke};${dash?'border-style:dashed':''}"></span>`;
   const groups = [...new Set(STAGES.map(x => x.g))];
-  const html = `<span>${sw('transparent','#8c959f',true)}Backlog</span><span>${sw('transparent','#8c959f')}Planejado</span>`
+  const html = `<span>${sw('transparent','#8c959f',true)}Backlog</span><span>${sw(DOC_FILL, DOC_STROKE, true)}Roteiro no Drive, fora da planilha</span><span>${sw('transparent','#8c959f')}Planejado</span>`
     + groups.map(g => `<span class="lg-group"><b>${g}</b>${STAGES.filter(x => x.g === g).map(x => `<span>${sw(x.c, x.s)}${x.l}</span>`).join('')}</span>`).join('')
     + `<span>${sw('transparent','var(--red)')}Atrasado</span>`;
   $('legend-ov').innerHTML = html; $('legend-tl').innerHTML = html;

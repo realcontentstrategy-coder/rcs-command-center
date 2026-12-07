@@ -30,7 +30,11 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
 - `handle(action, p, pw)`: confere senha (`no_password` / `bad_password`) e roteia `ping`, `data`, `tasks`, `task_add`, `task_update`, `task_delete`, `tasks_import`, `ai`.
 - `getDataV3(refresh)`: cache em blocos no CacheService (15 min). Sem cache leva ~40 s para ler os 10 clientes.
 - `CLIENTS`: lakehouse, miguel, onpod, wewrapit, mbtax, dzap, pritcf, rcs, luielts, leticia (com `spreadsheetId` e `tabHints`). A aba principal é a que casa com /calend|criac|conteudo/.
-- Cada linha vira `{row, date, delivery, statusRaw, title, category, editor, raw, rawLink, editedLink, igLink}` + `gid` (o título abre a linha na planilha).
+- Cada linha vira `{row, date, delivery, delivered, statusRaw, title, category, editor, raw, rawLink, editedLink, igLink}` + `gid` (o título abre a linha na planilha).
+  - `delivery` = prazo de entrega do editor ("Delivery Date"); `delivered` = data em que entregou de fato ("Date it was delivered"). `hasDelivered` diz se a planilha tem essa coluna.
+- `readScriptDocs`: pasta cujo nome tem "script" **na mesma pasta da planilha do cliente** (ex.: "Script Docs"); lê até 20 Google Docs e devolve as linhas `Script N: título` com as marcas (✅ ☑️ ➡️) como estão, sem interpretar. Vai em `clients[].scripts`; erro de leitura não derruba os dados.
+  - Os documentos são lotes do mês com vários roteiros (ex.: `RCS_Scripts_OnPod_October_2026_EN`). Em 06/12/2026 só Lakehouse (vazia), Miguel e OnPod tinham a pasta ao lado da planilha.
+- Escopos explícitos no `appsscript.json`: planilhas, chamadas externas e **Drive só leitura**. Escopo novo exige o Leo rodar `autorizarLeituraDoDrive` no editor antes do `clasp deploy` (a implantação fica na versão antiga até lá). `clasp push --force` quando o manifesto muda.
 - Status → categoria pelo **Mapa de Status**; status novo é classificado por `claude-haiku-5-5`. Categorias: ideia, roteiro, a_gravar, filmado, em_edicao, revisao_interna, aguardando_cliente, aprovado, agendado, postado, outros.
 - Aba de tarefas: `id, text, owner, client, due, status, created, meeting, done_at, updated`.
 - `runAnalysis`: `claude-sonnet-5-5`, max 8000 tokens; `extractJson` + chamada de reparo com Haiku se o JSON vier quebrado; salva na aba `IA`.
@@ -45,6 +49,9 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
 - Ciclos: posts postados ordenados por data e agrupados pelo tamanho do lote (Lakehouse 12, Miguel 10, OnPod 20, We Wrap It 20, MB Tax 20). Seletor de ciclo por cliente (ex.: MB Tax ciclo 4 = 20/20).
 - `CONTRACTS`: d0, 28 dias de preparação, lotes a cada 30 dias, pagamentos 1–4 projetados. We Wrap It é mensal (`monthly:true`, `paid:[...]`). Para registrar pagamento novo, acrescente a data em `paid` — sem valores.
 - Linha do tempo: SVG com rolagem lateral, zoom (`ZOOM`, px/dia), foco no ciclo selecionado, anel azul no ponto clicado, popovers em pontos e pagamentos.
+- **De quem é a pendência:** editor só responde por Gravado/Em edição (`EDIT_STAGES`), com prazo = data de entrega ou, sem ela, a de postagem (`editorLate`, `editorBadge`). Vídeo já entregue não é atraso do editor.
+- **Conferir planilha** (`rowIssues`): o painel aponta erro de preenchimento sem adivinhar. Hoje: falta "data em que foi entregue" depois da edição (só onde a coluna existe), postado sem data, postado com data futura. Aparece como selo "Conferir planilha", filtro na Fila, "A preencher" no card do editor e vai para a IA.
+- **Backlog lateral** sempre visível (mostra 0). Bolinhas tracejadas = conteúdos da planilha sem data; amarelas tracejadas = roteiros do Drive que não casam com nenhuma linha da planilha (`scriptsOutOfSheet`, casamento por palavras do título e número S##). Clicar em "Backlog N" lista os documentos considerados.
 - IA: `aiInput()` pede JSON `{resumo, pessoas:[{pessoa, itens:[{t,d}]}], clientes:[{cliente, situacao, t, d}], alertas:[{t,d}]}`. Texto curto, detalhes no hover.
 
 ## Equipe

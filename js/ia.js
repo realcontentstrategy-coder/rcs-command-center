@@ -11,7 +11,8 @@ function aiInput(){
 - próximos 7 dias: ${c.next7.length}; backlog sem data: ${c.backlog.length}; em revisão interna: ${c.toApprove.length}; com o cliente para aprovar: ${c.withClient.length}
 - sem bruto (${c.blocked.length}): ${ex(c.blocked,3)}; sem editor: ${c.noEd.length}${c.payDelay!=null ? `\n- próximo pagamento: ${c.payDelay>0 ? c.payDelay+' dias depois do previsto' : 'em dia'}` : ''}`);
   });
-  const ed = {}; ROWS.filter(r => !isDone(r) && r._date).forEach(r => { const n = String(r.editor||'').trim() || '(sem editor)'; ed[n] = (ed[n]||0)+1; });
+  const ed = {}; ROWS.filter(r => EDIT_STAGES.includes(r._ns)).forEach(r => { const n = String(r.editor||'').trim() || '(sem editor)'; ed[n] = (ed[n]||0)+1; });
+  const issues = ROWS.flatMap(r => rowIssues(r).map(x => `- ${r._client}: "${titleOf(r).slice(0,50)}" → ${x.t}`)).slice(0, 15).join('\n');
   const tasks = TASKS.filter(t => t.status !== 'done').map(t => `- [${t.owner}] ${t.client}: ${t.text}${t.due ? ' (prazo '+t.due+')' : ''}`).join('\n');
   return `Você é o gestor de operações da RCS, agência de vídeos curtos para redes sociais. Hoje é ${TODAY.toLocaleDateString('pt-BR')}.
 Equipe: Let (sócia: estratégia, aprova vídeos, grava), Leo (sócio: tráfego, funil, comercial), Mony (AM de DZAP, MB Tax, We Wrap It, Pri TCF), Flávia (AM de Agent Miguel, Lakehouse, OnPod). Editores: Gabi, Daniel, Marcelle, Leticia Lima.
@@ -19,7 +20,10 @@ Fluxo: ideia → roteiro → a gravar → gravado → edição → revisão inte
 
 ${lines.join('\n')}
 
-Fila por editor: ${Object.entries(ed).map(([k,v]) => k+'='+v).join(', ')}
+Fila por editor (só gravado/em edição; vídeo já entregue não é pendência do editor): ${Object.entries(ed).map(([k,v]) => k+'='+v).join(', ')}
+
+Conferir na planilha (erro de preenchimento, não atraso):
+${issues || '(nada)'}
 
 Atividades abertas:
 ${tasks || '(nenhuma)'}

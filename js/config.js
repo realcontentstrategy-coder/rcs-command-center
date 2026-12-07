@@ -120,4 +120,54 @@ function rowUrl(r){
 }
 const titleCell = r => `<a class="row-link" href="${esc(rowUrl(r))}" target="_blank" rel="noopener" title="Abrir na planilha">${esc(titleOf(r))}</a>`;
 const linkCell = (u, label='Abrir') => { const s=safeUrl(u); return s ? `<a href="${esc(s)}" target="_blank" rel="noopener">${label}</a>` : '<span class="faint">—</span>'; };
+// ── Pendências por etapa e conferência da planilha ─────────
+// Editor só responde pelo que está em Gravado/Em edição. Depois disso o vídeo já foi entregue.
+const EDIT_STAGES = ['recorded','editing'];
+const AFTER_EDIT = ['edited','client','approved','scheduled','posted'];
+const hasEditor = r => !!String(r.editor||'').trim();
+const editorDue = r => r._deliv || r._date;
+const editorLate = r => EDIT_STAGES.includes(r._ns) && !!editorDue(r) && editorDue(r) < TODAY;
+const editorSoon = r => EDIT_STAGES.includes(r._ns) && !!editorDue(r) && daysFromToday(editorDue(r)) >= 0 && daysFromToday(editorDue(r)) <= 2;
+// O painel só aponta o que a planilha diz (ou deixa de dizer); não adivinha.
+function rowIssues(r){
+  const out = [];
+  if (srcOf(r._key)?.hasDelivered && hasEditor(r) && AFTER_EDIT.includes(r._ns) && !r._delivered)
+    out.push({k:'delivered', who: String(r.editor).trim(), t:`Preencher "data em que foi entregue" (${String(r.editor).trim()})`});
+  if (r._ns === 'posted' && !r._date) out.push({k:'posted-nodate', t:'Postado sem data de postagem'});
+  if (r._ns === 'posted' && r._date && r._date > TODAY) out.push({k:'posted-future', t:'Marcado como postado, mas a data de postagem é futura'});
+  return out;
+}
+// prazo do editor: data de entrega (ou postagem, se não houver)
+function editorBadge(r){
+  const d = editorDue(r); if (!d) return `<span class="badge b-gray">Sem prazo</span>`;
+  const diff = daysFromToday(d);
+  if (diff < 0) return `<span class="badge b-red">${Math.abs(diff)}d atraso</span>`;
+  if (diff === 0) return `<span class="badge b-orange">Hoje</span>`;
+  return `<span class="badge ${diff<=2?'b-orange':diff<=5?'b-yellow':'b-gray'}">${diff}d</span>`;
+}
+const fillBadge = () => `<span class="badge b-yellow">Preencher data</span>`;
+const issueBadge = r => { const i = rowIssues(r); return i.length ? `<span class="badge b-yellow tip" tabindex="0" data-tip="${esc(i.map(x => x.t).join(' · '))}">Conferir planilha</span>` : ''; };
+// Roteiros escritos nos documentos da pasta "Script Docs" que ainda não aparecem na planilha
+const DOC_FILL = '#fef3c7', DOC_STROKE = '#a16207';
+const STOPW = new Set('the and for you your with that this what how why are from into have has not was were will can our out about when who does more most than then they them their its e o a os as de da do das dos em um uma para por com que como mais seu sua seus suas nao sim'.split(' '));
+function titleTokens(t){
+  const s = norm(String(t||'').replace(/^\s*s\s*\d+\s*[_\-:.)]+\s*/i, '')).replace(/[^a-z0-9]+/g, ' ');
+  return new Set(s.split(' ').filter(w => (w.length > 2 || /\d/.test(w)) && !STOPW.has(w)));
+}
+const sheetNumber = t => { const m = String(t||'').match(/^\s*s\s*(\d+)\s*[_\-:.)]/i); return m ? +m[1] : null; };
+function sameScript(rowTitle, sc){
+  const A = titleTokens(rowTitle), B = titleTokens(sc.title); if (!A.size || !B.size) return false;
+  const numA = [...A].filter(w => /^\d+$/.test(w)).sort().join(), numB = [...B].filter(w => /^\d+$/.test(w)).sort().join();
+  if (numA && numB && numA !== numB) return false;            // "parte 1" × "parte 2"
+  let common = 0; A.forEach(w => { if (B.has(w)) common++; });
+  const overlap = common / Math.min(A.size, B.size);
+  return overlap >= .75 || (sheetNumber(rowTitle) === sc.n && overlap >= .3);
+}
+function scriptsOutOfSheet(key){
+  const s = srcOf(key); const sd = s?.scripts; if (!sd?.docs?.length) return [];
+  const titles = ALL.filter(r => r._key === key).map(r => [r.title, r.category, r.raw].filter(Boolean).join(' '));
+  const out = [];
+  sd.docs.forEach(doc => (doc.scripts || []).forEach(sc => { if (!titles.some(t => sameScript(t, sc))) out.push({...sc, doc}); }));
+  return out;
+}
 const tip = (text, detail, cls='') => detail ? `<span class="tip ${cls}" tabindex="0" data-tip="${esc(detail)}">${text}</span>` : text;

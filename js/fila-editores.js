@@ -10,38 +10,53 @@ function buildFilters(){
 }
 function renderQueue(){
   const fc = $('f-client').value, fe = $('f-editor').value, fs = $('f-status').value, q = norm($('f-search').value);
-  let rows = ROWS.filter(r => !isDone(r));
+  let rows = fs === 'issues' ? ROWS.filter(r => rowIssues(r).length) : ROWS.filter(r => !isDone(r));
   if (fc) rows = rows.filter(r => r._client === fc);
   if (fe) rows = rows.filter(r => String(r.editor||'').trim() === fe);
   if (q) rows = rows.filter(r => norm([r._client, r.editor, r.title, r.category, r.status].join(' ')).includes(q));
   if (['overdue','crit','soon','ok'].includes(fs)) rows = rows.filter(r => urgencyOf(r) === fs);
   else if (fs === 'blocked') rows = rows.filter(isBlocked);
   else if (fs === 'no-editor') rows = rows.filter(noEditor);
+  else if (fs === 'backlog') rows = rows.filter(r => !r._date);
   rows.sort(byDate);
   $('queue-table').innerHTML = rows.length ? fullTable(rows, true) : `<div class="empty-state">${ALL.length ? 'Nenhum conteúdo com esses filtros' : 'Baixando as planilhas…'}</div>`;
 }
 let openEditor = null;
 const edName = r => String(r.editor||'').trim() || '(Sem editor)';
+// O editor responde pelo que está em Gravado/Em edição (prazo = data de entrega, ou a de postagem se não houver).
+// Vídeo já entregue não conta como atraso dele; se faltar a data em que entregou, vira "A preencher".
+const fillIssue = r => rowIssues(r).some(x => x.k === 'delivered');
 function buildEditors(){
-  const map = {};
-  ROWS.filter(r => !isDone(r)).forEach(r => {
-    const e = map[edName(r)] || (map[edName(r)] = {total:0, crit:0, overdue:0, week:0}); e.total++;
-    const u = urgencyOf(r); if (u === 'crit') e.crit++; if (u === 'overdue') e.overdue++;
-    if (r._date && daysFromToday(r._date) >= 0 && daysFromToday(r._date) <= 7) e.week++;
+  const map = {}; const E = n => map[n] || (map[n] = {total:0, crit:0, overdue:0, week:0, fill:0});
+  ROWS.forEach(r => {
+    if (EDIT_STAGES.includes(r._ns)) {
+      const e = E(edName(r)); e.total++;
+      if (editorLate(r)) e.overdue++; else if (editorSoon(r)) e.crit++;
+      const d = editorDue(r); if (d && daysFromToday(d) >= 0 && daysFromToday(d) <= 7) e.week++;
+    }
+    if (fillIssue(r)) E(edName(r)).fill++;
   });
-  const list = Object.entries(map).sort((a,b) => (b[1].overdue+b[1].crit) - (a[1].overdue+a[1].crit) || b[1].total - a[1].total);
+  const list = Object.entries(map).sort((a,b) => (b[1].overdue+b[1].crit+b[1].fill) - (a[1].overdue+a[1].crit+a[1].fill) || b[1].total - a[1].total);
   $('editor-grid').innerHTML = list.length ? list.map(([n, d]) => `<button class="editor-card" data-editor="${esc(n)}">
     <div class="e-name">${esc(n)}</div><div class="editor-stat-row">
-      <div><div class="e-num">${d.total}</div><div class="e-lbl">Na fila</div></div>
+      <div><div class="e-num">${d.total}</div><div class="e-lbl">Para editar</div></div>
       <div><div class="e-num">${d.week}</div><div class="e-lbl">Próx. 7 dias</div></div>
       <div><div class="e-num" style="color:${d.overdue?'var(--red)':'var(--fg3)'}">${d.overdue}</div><div class="e-lbl">Atrasados</div></div>
-      <div><div class="e-num" style="color:${d.crit?'var(--orange)':'var(--fg3)'}">${d.crit}</div><div class="e-lbl">Urgentes</div></div></div></button>`).join('')
+      <div><div class="e-num" style="color:${d.crit?'var(--orange)':'var(--fg3)'}">${d.crit}</div><div class="e-lbl">Urgentes</div></div>
+      <div><div class="e-num" style="color:${d.fill?'var(--orange)':'var(--fg3)'}">${d.fill}</div><div class="e-lbl">A preencher</div></div></div></button>`).join('')
     : `<div class="empty-state">Nenhum conteúdo em produção</div>`;
 }
 function openEditorQueue(name){
   openEditor = name; $('editor-queue-name').textContent = name;
-  const rows = ROWS.filter(r => edName(r) === name && !isDone(r)).sort(byDate);
-  $('editor-queue-table').innerHTML = rows.length ? fullTable(rows, true) : `<div class="empty-state">Nada na fila</div>`;
+  const mine = ROWS.filter(r => edName(r) === name);
+  const edit = mine.filter(r => EDIT_STAGES.includes(r._ns)).sort((a,b) => (editorDue(a)||new Date(2099,0,1)) - (editorDue(b)||new Date(2099,0,1)));
+  const fill = mine.filter(fillIssue).sort(byDate);
+  const after = mine.filter(r => !EDIT_STAGES.includes(r._ns) && !isDone(r) && !fillIssue(r)).sort(byDate);
+  const sec = (t, sub, rows, badge) => `<h3 class="eq-h">${t} <span class="count">${rows.length}</span></h3><p class="faint eq-sub">${sub}</p>` + (rows.length ? fullTable(rows, true, badge) : '<div class="empty-state">Nada aqui</div>');
+  $('editor-queue-table').innerHTML =
+      sec('Para editar', 'Gravado ou em edição. O atraso conta pelo prazo de entrega (ou pela postagem, se não houver prazo).', edit, editorBadge)
+    + sec('A preencher na planilha', 'Vídeo já passou da edição, mas falta a data em que foi entregue.', fill, fillBadge)
+    + sec('Já entregues', 'Com a RCS, o cliente ou agendados. Não são pendência do editor.', after, () => '');
   $('editor-queue-section').hidden = false; $('editor-grid-section').hidden = true;
 }
 function closeEditorQueue(){ openEditor = null; $('editor-queue-section').hidden = true; $('editor-grid-section').hidden = false; }

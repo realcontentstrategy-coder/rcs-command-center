@@ -45,6 +45,8 @@ function clientStats(s){
   const blocked = rows.filter(isBlocked), noEd = rows.filter(noEditor), toApprove = rows.filter(r => r._ns === 'edited');
   const withClient = rows.filter(r => r._ns === 'client');
   const backlog = rows.filter(r => !r._date && !isDone(r));
+  const scriptsOut = scriptsOutOfSheet(s.key);
+  const issues = all.filter(r => rowIssues(r).length);
   const m = TODAY.getMonth(), y = TODAY.getFullYear();
   const month = all.filter(r => r._date && r._date.getMonth() === m && r._date.getFullYear() === y);
   const postedMonth = month.filter(r => r._ns === 'posted').length;
@@ -62,7 +64,7 @@ function clientStats(s){
   if (overdue.length >= 3 || behind > 4 || payDelay > 21) level = 'critico';
   else if (overdue.length || blocked.length >= 3 || behind > 0 || payDelay > 0) level = 'atencao';
   const why = [overdue.length && `${overdue.length} atrasado(s)`, behind > 0 && `${behind} abaixo do previsto no ciclo`, payDelay > 0 && `pagamento ${payDelay} dias depois do previsto`, blocked.length && `${blocked.length} sem bruto`].filter(Boolean).join(' · ');
-  return {all, rows, overdue, next7, blocked, noEd, toApprove, withClient, backlog, month, postedMonth, cy, cm, expected, payDelay, nextPay, tasks, level, why};
+  return {scriptsOut, issues, all, rows, overdue, next7, blocked, noEd, toApprove, withClient, backlog, month, postedMonth, cy, cm, expected, payDelay, nextPay, tasks, level, why};
 }
 function aiFor(name){ return (AI?.result?.clientes || []).find(c => c && c.cliente && (norm(c.cliente) === norm(name) || norm(name).includes(norm(c.cliente)) || norm(c.cliente).includes(norm(name)))); }
 const LEVEL_LABEL = {ok:'Em dia', atencao:'Atenção', critico:'Crítico'};
