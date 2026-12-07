@@ -77,6 +77,7 @@ function handle(action, p, pw) {
       case "task_add": return { ok: true, task: addTask(p.task || {}) };
       case "task_update": return { ok: true, task: updateTask(p.id, p.patch || {}) };
       case "task_delete": deleteTask(p.id); return { ok: true };
+      case "sheet_schema": return { ok: true, schema: sheetSchema(p.client || "") };
       case "task_reorder": return { ok: true, count: reorderTasks(p.ids || [], p.moved || "", p.patch || null) };
       case "tasks_import": return { ok: true, count: importTasks(p.tasks || []) };
       case "ai": return { ok: true, ai: runAnalysis(String(p.prompt || "")) };
@@ -328,6 +329,49 @@ function importTasks(tasks) {
     });
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, TASK_COLS.length).setNumberFormat("@").setValues(rows);
     return rows.length;
+  });
+}
+
+// ============================================================
+// ESTRUTURA DAS PLANILHAS (só leitura): cabeçalhos, listas de opções e volume por cliente.
+// Base para replicar o calendário de conteúdo dentro do painel. Não devolve valores das células.
+// ============================================================
+function sheetSchema(onlyKey) {
+  const since = new Date(2026, 7, 1);
+  return CLIENTS.filter(c => !onlyKey || c.key === onlyKey).map(client => {
+    try {
+      const ss = SpreadsheetApp.openById(client.spreadsheetId);
+      const sheet = findContentCalendarSheet(ss, client.tabHints);
+      if (!sheet) return { key: client.key, error: "aba não encontrada", tabs: ss.getSheets().map(s => s.getName()) };
+      const lastRow = sheet.getLastRow(), lastCol = sheet.getLastColumn();
+      const top = sheet.getRange(1, 1, Math.min(6, lastRow), lastCol).getValues();
+      let h = top.findIndex(r => r.some(c => String(c).toLowerCase().trim() === "status")); if (h < 0) h = 0;
+      const headers = top[h].map(String);
+      const first = h + 2, n = Math.max(0, lastRow - h - 1);
+      const body = n ? sheet.getRange(first, 1, n, lastCol) : null;
+      const vals = body ? body.getValues() : [];
+      const dv = n ? sheet.getRange(first, 1, Math.min(n, 60), lastCol).getDataValidations() : [];
+      const fm = n ? sheet.getRange(first, 1, Math.min(n, 60), lastCol).getFormulas() : [];
+      const head = headers.map(x => x.toLowerCase());
+      const dateCol = head.findIndex(x => /(posting|post|publish).*date|data.*(postagem|publica)|^data$/.test(x));
+      const filled = vals.filter(r => r.some(c => c !== "" && c !== false)).length;
+      const recent = dateCol < 0 ? null : vals.filter(r => r[dateCol] instanceof Date && r[dateCol] >= since).length;
+      const cols = headers.map((name, i) => {
+        const rules = dv.map(r => r[i]).filter(Boolean);
+        let kind = "", options = [];
+        if (rules.length) {
+          const r = rules[0], t = r.getCriteriaType(), args = r.getCriteriaValues();
+          kind = String(t);
+          if (t === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) options = (args[0] || []).slice(0, 40).map(String);
+          if (t === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE) options = ["(intervalo) " + args[0].getA1Notation()];
+        }
+        const types = {}; vals.slice(0, 200).forEach(r => { const v = r[i]; if (v === "" ) return; const k = v instanceof Date ? "data" : typeof v; types[k] = (types[k] || 0) + 1; });
+        return { i, name, hidden: sheet.isColumnHiddenByUser(i + 1), width: sheet.getColumnWidth(i + 1), kind, options,
+          formula: fm.some(r => r[i]), types, links: n ? 0 : 0 };
+      });
+      return { key: client.key, name: client.name, tab: sheet.getName(), headerRow: h + 1, frozen: sheet.getFrozenRows(), rows: filled,
+        sinceAug: recent, cols, cf: sheet.getConditionalFormatRules().length, otherTabs: ss.getSheets().map(s => s.getName()).filter(x => x !== sheet.getName()) };
+    } catch (e) { return { key: client.key, error: String(e.message || e) }; }
   });
 }
 

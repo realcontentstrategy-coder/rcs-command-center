@@ -28,6 +28,7 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
 
 ## Backend (Code.gs)
 - `handle(action, p, pw)`: confere senha (`no_password` / `bad_password`) e roteia `ping`, `data`, `tasks`, `task_add`, `task_update`, `task_delete`, `tasks_import`, `ai`.
+- `sheetSchema(key?)` (ação `sheet_schema`, só leitura): aba, cabeçalhos, listas de opções, tipos e volume desde 01/08/2026 de cada planilha. Não devolve valores das células.
 - `getDataV3(refresh)`: cache em blocos no CacheService (15 min). Sem cache leva ~40 s para ler os 10 clientes.
 - `CLIENTS`: lakehouse, miguel, onpod, wewrapit, mbtax, dzap, pritcf, rcs, luielts, leticia (com `spreadsheetId` e `tabHints`). A aba principal é a que casa com /calend|criac|conteudo/.
 - Cada linha vira `{row, date, delivery, delivered, statusRaw, title, category, editor, raw, rawLink, editedLink, igLink}` + `gid` (o título abre a linha na planilha).
