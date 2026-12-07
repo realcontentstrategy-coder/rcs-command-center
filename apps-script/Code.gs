@@ -77,6 +77,7 @@ function handle(action, p, pw) {
       case "task_add": return { ok: true, task: addTask(p.task || {}) };
       case "task_update": return { ok: true, task: updateTask(p.id, p.patch || {}) };
       case "task_delete": deleteTask(p.id); return { ok: true };
+      case "calendar": return { ok: true, calendar: readCalendar(p.client || "", p.refresh === true || p.refresh === "1") };
       case "sheet_schema": return { ok: true, schema: sheetSchema(p.client || "") };
       case "task_reorder": return { ok: true, count: reorderTasks(p.ids || [], p.moved || "", p.patch || null) };
       case "tasks_import": return { ok: true, count: importTasks(p.tasks || []) };
@@ -330,6 +331,107 @@ function importTasks(tasks) {
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, TASK_COLS.length).setNumberFormat("@").setValues(rows);
     return rows.length;
   });
+}
+
+// ============================================================
+// CALENDAR TAB: the client's content calendar from Aug 1 2026 on, in the dashboard's English standard.
+// Columns follow the English sheets (Lakehouse, Miguel, OnPod, We Wrap It); Portuguese headers are mapped
+// onto them. Email-marketing columns and Portuguese-only extras are left out. Statuses are mapped to the
+// English list; statuses that carry an editor's name fall into the generic one (To edit / Edited / Change).
+// ============================================================
+const CAL_SINCE = new Date(2026, 7, 1);
+const CAL_CLOSED = ["Posted", "Posted Trials", "Not posted", "Canceled"];
+const CAL_COLS = [
+  { k: "posting", label: "Posting Date", type: "date", re: /^posting date|^data.*(postagem|publica)/ },
+  { k: "category", label: "Category", type: "text", re: /^categor/ },
+  { k: "paid", label: "Editor Paym.", type: "date", re: /editor paym|pagamento/ },
+  { k: "delivery", label: "Delivery Date", type: "date", re: /^(expected )?delivery date|^data.*entrega$|^prazo/ },
+  { k: "delivered", label: "Date it was delivered", type: "date", re: /date it was delivered|entregue/ },
+  { k: "type", label: "Type of post", type: "text", re: /type of post|tipo de post/ },
+  { k: "status", label: "Status", type: "status", re: /^status$/ },
+  { k: "editor", label: "Editor", type: "list", re: /^editora?$/ },
+  { k: "strategy", label: "Strategy", type: "list", re: /^strateg|^estrateg/ },
+  { k: "script", label: "Script", type: "long", re: /^script$|conteudo ?\/ ?script|^roteiro/ },
+  { k: "freebie", label: "Freebie/Link", type: "list", re: /^freebie(\/link)?$/ },
+  { k: "captions", label: "Captions", type: "long", re: /^captions?|^legenda/ },
+  { k: "freebieLink", label: "Link freebie", type: "link", re: /^link freebie/ },
+  { k: "raw", label: "Raw", type: "link", re: /^raw|material bruto/ },
+  { k: "edited", label: "Edited", type: "link", re: /^edited|video editado/ },
+  { k: "ig", label: "IG Link", type: "link", re: /ig link|link do video/ },
+  { k: "refs", label: "References", type: "long", re: /^refer/ }
+];
+const CAL_SKIP = /email|mkt|aprovacao|ultimo erro/;
+const STATUS_EN = ["Idea", "Need to create script", "Script - for approval", "To record", "Recorded", "To edit", "Edited",
+  "Approved - RCS", "Change", "Approved", "Scheduled", "Posted", "Posted Trials", "Not posted", "Canceled", "Not approved - Re make"];
+function statusEn(raw) {
+  const s = String(raw || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  const same = STATUS_EN.find(x => x.toLowerCase() === s); if (same) return same;
+  const rules = [
+    [/^nao aprovado/, "Not approved - Re make"], [/^nao postado/, "Not posted"], [/^postado trials/, "Posted Trials"],
+    [/^postado/, "Posted"], [/^agendado/, "Scheduled"], [/^cancelado/, "Canceled"], [/alteracao/, "Change"],
+    [/^aprovado - rcs/, "Approved - RCS"], [/^aprovado - a gravar/, "To record"], [/editado e aprovado/, "Approved"],
+    [/^aprovado$/, "Approved"], [/roteiro - a aprovar|script\/post pronto/, "Script - for approval"],
+    [/^precisa criar|^blog criado/, "Need to create script"], [/^ideia/, "Idea"],
+    [/editou|editado/, "Edited"], [/editar/, "To edit"], [/gravado/, "Recorded"]
+  ];
+  const hit = rules.find(r => r[0].test(s)); return hit ? hit[1] : String(raw).trim();
+}
+function readCalendar(key, refresh) {
+  const client = CLIENTS.find(c => c.key === key); if (!client) throw new Error("Unknown client");
+  const cache = CacheService.getScriptCache(), ck = "cal2_" + key;
+  if (!refresh) { const hit = cache.get(ck); if (hit) return JSON.parse(hit); }
+  const ss = SpreadsheetApp.openById(client.spreadsheetId), tz = ss.getSpreadsheetTimeZone();
+  const sheet = findContentCalendarSheet(ss, client.tabHints); if (!sheet) throw new Error("Calendar tab not found");
+  const data = sheet.getDataRange().getValues();
+  let h = data.slice(0, 6).findIndex(r => r.some(c => String(c).toLowerCase().trim() === "status")); if (h < 0) throw new Error("Status column not found");
+  const head = data[h].map(c => String(c).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim());
+  const body = data.slice(h + 1);
+  const isCheckbox = i => { const v = body.slice(0, 50).map(r => r[i]).filter(x => x !== ""); return v.length > 0 && v.every(x => typeof x === "boolean"); };
+  const idx = {};
+  CAL_COLS.forEach(c => { idx[c.k] = head.findIndex((x, i) => x && !CAL_SKIP.test(x) && c.re.test(x) && !isCheckbox(i) && Object.values(idx).indexOf(i) < 0); });
+  // Options of the dropdowns (first data row that has a rule), to replicate the sheet's lists
+  const options = {};
+  const dvRow = body.length ? sheet.getRange(h + 2, 1, Math.min(body.length, 30), head.length).getDataValidations() : [];
+  ["editor", "strategy", "freebie"].forEach(k => {
+    const i = idx[k]; if (i < 0) return;
+    const rule = dvRow.map(r => r[i]).find(Boolean);
+    if (rule && rule.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) options[k] = (rule.getCriteriaValues()[0] || []).map(String);
+  });
+  // Links inside cells (rich text), for link and long-text columns
+  const links = {};
+  CAL_COLS.filter(c => c.type === "link" || c.type === "long").forEach(c => {
+    const i = idx[c.k]; if (i < 0 || !body.length) return;
+    links[c.k] = sheet.getRange(h + 2, i + 1, body.length, 1).getRichTextValues().map(r => {
+      const rt = r[0]; if (!rt) return "";
+      let url = rt.getLinkUrl(); if (!url) { const run = rt.getRuns().find(x => x.getLinkUrl()); url = run ? run.getLinkUrl() : ""; }
+      if (!url) { const m = String(rt.getText()).match(/https:\/\/\S+/); url = m ? m[0] : ""; }
+      return url || "";
+    });
+  });
+  const rows = [];
+  body.forEach((r, j) => {
+    const v = {}, l = {};
+    CAL_COLS.forEach(c => {
+      const i = idx[c.k]; if (i < 0) return;
+      const x = r[i];
+      if (c.type === "date") { const d = parseDate(x); v[c.k] = d ? Utilities.formatDate(d, tz, "yyyy-MM-dd") : (x === "" || x === false ? "" : String(x).slice(0, 40)); }
+      else v[c.k] = String(x == null ? "" : x).trim().slice(0, c.type === "long" ? 4000 : 300);
+      if (links[c.k] && links[c.k][j]) l[c.k] = links[c.k][j];
+    });
+    if (!Object.keys(v).some(k => v[k])) return;
+    const pd = parseDate(r[idx.posting]);
+    if (pd && pd < CAL_SINCE) return;
+    v.statusRaw = v.status || ""; v.status = statusEn(v.status);
+    // no posting date: keep only the active backlog (old posted/canceled rows and rows without status stay out)
+    if (!pd && (!v.status || CAL_CLOSED.indexOf(v.status) >= 0)) return;
+    rows.push({ row: h + 2 + j, v, l });
+  });
+  const out = { key, tab: sheet.getName(), gid: sheet.getSheetId(), url: ss.getUrl(), since: "2026-08-01",
+    cols: CAL_COLS.filter(c => idx[c.k] >= 0).map(c => ({ k: c.k, label: c.label, type: c.type })),
+    missing: CAL_COLS.filter(c => idx[c.k] < 0).map(c => c.label), status: STATUS_EN, options, rows, at: Date.now() };
+  try { const txt = JSON.stringify(out); if (txt.length < 95000) cache.put(ck, txt, 300); } catch (e) {}
+  return out;
 }
 
 // ============================================================

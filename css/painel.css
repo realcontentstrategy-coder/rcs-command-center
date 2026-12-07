@@ -208,3 +208,20 @@ a.row-link{color:var(--fg);font-weight:500}a.row-link:hover{color:var(--accent)}
 .tm-desc-l textarea{resize:vertical;font:inherit;font-size:13px;line-height:1.45}
 .danger-txt{color:var(--red)}
 @media (max-width:760px){.tm-grid{grid-template-columns:1fr 1fr}}
+.cal-client{font-weight:600}
+.cal-wrap{max-height:calc(100vh - 210px);overflow:auto}
+table.cal{font-size:12px}
+table.cal thead th{position:sticky;top:0;z-index:2;cursor:pointer;user-select:none}
+table.cal thead th:hover{color:var(--fg)}
+table.cal td{vertical-align:top;padding:7px 10px}
+table.cal .cal-sticky{position:sticky;left:0;background:var(--bg2);z-index:1;font-size:11px;color:var(--fg3)}
+table.cal thead .cal-sticky{z-index:3;background:var(--bg3)}
+table.cal td.cal-date,table.cal td.cal-status,table.cal td.cal-list,table.cal td.cal-link{white-space:nowrap}
+table.cal td.cal-long{min-width:220px;max-width:320px}
+table.cal td.cal-text{min-width:140px;max-width:260px}
+.cal-long{all:unset;cursor:pointer;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;color:var(--fg)}
+.cal-long:hover{color:var(--accent)}
+.cal-link{color:var(--accent);text-decoration:none}
+.cal-raw{font-size:10px;margin-top:2px}
+tr.cal-closed td{color:var(--fg2)}
+.cal-long-body{white-space:pre-wrap;font-size:13px;line-height:1.5;max-height:60vh;overflow:auto}

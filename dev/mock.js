@@ -147,6 +147,27 @@
     } };
   }
 
+  // Fake content calendar for the Calendar tab (same shape as readCalendar on the server)
+  function fakeCalendar(key) {
+    const ST = ['Idea', 'Need to create script', 'Script - for approval', 'To record', 'Recorded', 'To edit', 'Edited', 'Approved - RCS', 'Change', 'Approved', 'Scheduled', 'Posted', 'Posted Trials', 'Not posted', 'Canceled', 'Not approved - Re make'];
+    const cols = [['posting','Posting Date','date'],['category','Category','text'],['paid','Editor Paym.','date'],['delivery','Delivery Date','date'],['delivered','Date it was delivered','date'],
+      ['type','Type of post','text'],['status','Status','status'],['editor','Editor','list'],['strategy','Strategy','list'],['script','Script','long'],['freebie','Freebie/Link','list'],
+      ['captions','Captions','long'],['raw','Raw','link'],['edited','Edited','link'],['ig','IG Link','link'],['refs','References','long']].map(([k, label, type]) => ({ k, label, type }));
+    const eds = ['Gabi', 'Marcelle', 'Daniel'];
+    const rows = Array.from({ length: 28 }, (_, i) => {
+      const st = i < 14 ? 'Posted' : ST[(i * 3) % 11];
+      const post = i < 24 ? ymd(add(today, i * 3 - 42)) : '';
+      const v = { posting: post, category: i % 4 ? 'Reels' : 'Carrossel', paid: i < 10 ? ymd(add(today, -20)) : '', delivery: post ? ymd(add(today, i * 3 - 45)) : '',
+        delivered: i < 16 ? ymd(add(today, i * 3 - 46)) : '', type: `[test] S${i + 1}_ Example video ${i + 1}`, status: st, statusRaw: i === 20 ? 'Gabi Editar' : st,
+        editor: eds[i % 3], strategy: 'Só engajar', script: `[test] Hook ${i + 1}: example script text.\nSecond line of the script.`, freebie: i % 5 ? '' : 'PDF',
+        captions: i % 2 ? `[test] Caption ${i + 1} #example` : '', raw: i < 18 ? 'raw' : '', edited: i < 15 ? 'edit' : '', ig: i < 14 ? 'https://www.instagram.com/' : '', refs: '' };
+      const l = {}; if (v.raw) l.raw = 'https://drive.google.com/'; if (v.edited) l.edited = 'https://drive.google.com/'; if (v.ig) l.ig = v.ig;
+      return { row: i + 3, v, l };
+    });
+    return { key, tab: 'Content Calendar', gid: 0, url: '', since: '2026-08-01', cols, missing: ['Link freebie'], status: ST,
+      options: { editor: eds, strategy: ['Só engajar'], freebie: ['PDF', 'Sites'] }, rows, at: Date.now() };
+  }
+
   const wait = ms => new Promise(res => setTimeout(res, SLOW ? ms * 8 : ms));
 
   async function handle(action, p) {
@@ -170,6 +191,7 @@
         if (c.status && c.status !== 'done') cur.done_at = '';
         cur.updated = String(Date.now()); saveTasks(list); return { ok: true, task: cur };
       }
+      case 'calendar': await wait(500); return { ok: true, calendar: fakeCalendar(String(p.client || 'lakehouse')) };
       case 'task_reorder': {
         await wait(150); const list = loadTasks(); const pos = {}; (p.ids || []).forEach((id, i) => { pos[String(id)] = i; });
         const c = p.patch ? clean(p.patch) : {};

@@ -28,6 +28,7 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
 
 ## Backend (Code.gs)
 - `handle(action, p, pw)`: confere senha (`no_password` / `bad_password`) e roteia `ping`, `data`, `tasks`, `task_add`, `task_update`, `task_delete`, `tasks_import`, `ai`.
+- `readCalendar(key, refresh)` (ação `calendar`): calendário do cliente desde 01/08/2026 + backlog aberto sem data, nas colunas do padrão em inglês (`CAL_COLS`, cabeçalhos em português mapeados), status convertido para a lista em inglês (`STATUS_EN`, `statusEn`); status com nome de editor caem no genérico. Colunas de e-mail marketing e extras só em português ficam fora. Cache de 5 min.
 - `sheetSchema(key?)` (ação `sheet_schema`, só leitura): aba, cabeçalhos, listas de opções, tipos e volume desde 01/08/2026 de cada planilha. Não devolve valores das células.
 - `getDataV3(refresh)`: cache em blocos no CacheService (15 min). Sem cache leva ~40 s para ler os 10 clientes.
 - `CLIENTS`: lakehouse, miguel, onpod, wewrapit, mbtax, dzap, pritcf, rcs, luielts, leticia (com `spreadsheetId` e `tabHints`). A aba principal é a que casa com /calend|criac|conteudo/.
@@ -46,6 +47,8 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
   - A ordem importa: código que roda na carga só pode usar o que veio antes. Funções chamadas depois (cliques, `buildAll`) podem estar em qualquer arquivo.
   - **Cache:** todo `?v=N` no `index.html` tem o mesmo número; aumente em todos quando mudar algo em `css/` ou `js/`. O pre-commit bloqueia se esquecer.
 - Abas: Visão geral, Linha do tempo, Atividades, Fila, Editores.
+- **Idioma:** o painel inteiro é em inglês (decisão de 2026-12-06). Colunas e status seguem o padrão das planilhas em inglês (Lakehouse, Miguel, OnPod, We Wrap It).
+- Calendar (`js/calendar.js`): etapa 1 de 3, só leitura. Etapa 2 = editar no painel gravando na planilha; etapa 3 = base do painel vira a fonte e a planilha vira backup.
 - Atividades têm `kind`: vazio = atividade comum; `melhoria` = ponto de gestão/tec (processo, padrão de planilha) para decidir com o time. Melhorias aparecem numa seção própria acima do quadro e entram no resumo da IA. Problemas de dados que o painel encontra viram melhoria, não correção silenciosa.
 - Cartões: clicar abre o cartão (título, descrição `desc`, tipo, situação, pessoa, cliente, prazo). Arrastar define a ordem manual (`prio`, menor = mais acima) via `task_reorder {ids, moved, patch}`; soltar em outra coluna troca a pessoa ou o cliente conforme o agrupamento. Melhorias só se reordenam entre si. Sem `prio`, vale a ordem antiga (em andamento, prazo, criação).
 - Etapas (`STAGES`) com cores por fase — Pré-produção (cinza/amarelo/laranja), Produção (verdes), Aprovação (roxos/azul), Publicação (ciano/preto). `outros` = cancelado, fica fora. Itens sem data aparecem vazados e tracejados na área de backlog.
