@@ -131,7 +131,9 @@ const editorSoon = r => EDIT_STAGES.includes(r._ns) && !!editorDue(r) && daysFro
 // O painel só aponta o que a planilha diz (ou deixa de dizer); não adivinha.
 function rowIssues(r){
   const out = [];
-  if (srcOf(r._key)?.hasDelivered && hasEditor(r) && AFTER_EDIT.includes(r._ns) && !r._delivered)
+  // só onde a equipe já usa a coluna, e só no que é recente (não cobra histórico antigo)
+  const recent = r._ns !== 'posted' || (r._date && daysFromToday(r._date) >= -30);
+  if (srcOf(r._key)?.usesDelivered && recent && hasEditor(r) && AFTER_EDIT.includes(r._ns) && !r._delivered)
     out.push({k:'delivered', who: String(r.editor).trim(), t:`Preencher "data em que foi entregue" (${String(r.editor).trim()})`});
   if (r._ns === 'posted' && !r._date) out.push({k:'posted-nodate', t:'Postado sem data de postagem'});
   if (r._ns === 'posted' && r._date && r._date > TODAY) out.push({k:'posted-future', t:'Marcado como postado, mas a data de postagem é futura'});
@@ -155,13 +157,16 @@ function titleTokens(t){
   return new Set(s.split(' ').filter(w => (w.length > 2 || /\d/.test(w)) && !STOPW.has(w)));
 }
 const sheetNumber = t => { const m = String(t||'').match(/^\s*s\s*(\d+)\s*[_\-:.)]/i); return m ? +m[1] : null; };
+// A planilha numera os vídeos como o documento numera os roteiros (S6_… = Script 6). O número decide;
+// sem número na planilha, compara as palavras do título.
 function sameScript(rowTitle, sc){
+  const sn = sheetNumber(rowTitle); if (sn != null) return sn === sc.n;
   const A = titleTokens(rowTitle), B = titleTokens(sc.title); if (!A.size || !B.size) return false;
   const numA = [...A].filter(w => /^\d+$/.test(w)).sort().join(), numB = [...B].filter(w => /^\d+$/.test(w)).sort().join();
   if (numA && numB && numA !== numB) return false;            // "parte 1" × "parte 2"
   let common = 0; A.forEach(w => { if (B.has(w)) common++; });
   const overlap = common / Math.min(A.size, B.size);
-  return overlap >= .75 || (sheetNumber(rowTitle) === sc.n && overlap >= .3);
+  return overlap >= .75;
 }
 function scriptsOutOfSheet(key){
   const s = srcOf(key); const sd = s?.scripts; if (!sd?.docs?.length) return [];

@@ -53,7 +53,7 @@
         row: n + 1, date: date ? ymd(date) : '', delivery: date && !['postado', 'agendado'].includes(cat) ? ymd(add(date, -3)) : '',
         delivered: date && filmed && !['filmado', 'em_edicao'].includes(cat) && !opts.noDelivered ? ymd(add(date, -4)) : '',
         statusRaw: pick(STATUS_TEXT[cat]), status: cat,
-        title: `[teste] ${pick(TOPICS)} #${String(n).padStart(2, '0')}`, category: pick(['Reels', 'Carrossel', 'Story']),
+        title: (n <= 3 ? `S${n}_` : '') + `[teste] ${pick(TOPICS)} #${String(n).padStart(2, '0')}`, category: pick(['Reels', 'Carrossel', 'Story']),
         editor: filmed && !opts.noEditor ? pick(EDITORS) : '',
         raw: filmed ? 'sim' : '', rawLink: filmed ? 'https://example.com/bruto/' + c.key + '-' + n : '',
         editedLink: ['revisao_interna', 'aguardando_cliente', 'aprovado', 'agendado', 'postado'].includes(cat) ? 'https://example.com/editado/' + c.key + '-' + n : '',

@@ -200,9 +200,14 @@ function readScriptDocs(spreadsheetId) {
   const token = ScriptApp.getOAuthToken();
   const docs = files.slice(0, 20).map(f => {
     const doc = { id: f.getId(), name: f.getName(), url: f.getUrl(), updated: f.getLastUpdated().toISOString(), scripts: [] };
-    const res = UrlFetchApp.fetch("https://www.googleapis.com/drive/v3/files/" + f.getId() + "/export?mimeType=text%2Fplain&supportsAllDrives=true",
-      { headers: { Authorization: "Bearer " + token }, muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) { doc.error = "Não deu para ler (" + res.getResponseCode() + ")"; return doc; }
+    const opt = { headers: { Authorization: "Bearer " + token }, muteHttpExceptions: true };
+    let res = UrlFetchApp.fetch("https://www.googleapis.com/drive/v3/files/" + f.getId() + "/export?mimeType=text%2Fplain&supportsAllDrives=true", opt);
+    // documentos grandes (com muitas imagens) passam do limite da API de exportação: tenta o exportador do Docs
+    if (res.getResponseCode() !== 200) res = UrlFetchApp.fetch("https://docs.google.com/feeds/download/documents/export/Export?id=" + f.getId() + "&exportFormat=txt", opt);
+    if (res.getResponseCode() !== 200) {
+      let why = ""; try { why = JSON.parse(res.getContentText()).error.message; } catch (e) { why = res.getContentText().replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 120); }
+      doc.error = "Não deu para ler (" + res.getResponseCode() + (why ? ": " + why : "") + ")"; return doc;
+    }
     const seen = {};
     res.getContentText().split(/\r?\n/).forEach(line => {
       const m = line.match(/^\s*([^A-Za-z0-9]{0,12}?)\s*script\s*(\d+)\s*[:.\-–—]\s*(.{2,})$/i);
