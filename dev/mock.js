@@ -1,6 +1,6 @@
 // ── Modo de teste local (dados falsos) ───────────────────────
 // Carregado só em localhost (ver o <head> do index.html). Nunca roda no GitHub Pages.
-// Responde às mesmas ações do apps-script/Code.gs, no mesmo formato, sem tocar nas planilhas reais.
+// Responde às mesmas ações do servidor (apps-script/*.gs), no mesmo formato, sem tocar nas planilhas reais.
 // A regra do painel vale aqui também: nada de dinheiro nos dados falsos.
 // Opções na URL: ?mock=0 usa o servidor real · ?seed=7 muda os dados sorteados · ?lento=1 simula ~3 s de espera
 (function () {

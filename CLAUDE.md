@@ -2,6 +2,19 @@
 
 Painel de gestão da agência RCS (Real Content Strategy) para a equipe: visão por cliente, linha do tempo dos contratos, quadro de atividades e leitura da IA. Dono: Leo Bonotto. Fale sempre em português do Brasil.
 
+## Onde paramos (atualize a cada entrega)
+- 2026-12-07: Calendar etapa 2 (edição na planilha) e Payout no ar. Servidor dividido em arquivos (ver mapa abaixo).
+- Próximo: etapa 3 (base do painel vira fonte, planilhas viram backup). **Bloqueada** até saber como funciona a automação de e-mail marketing (onde roda, quais colunas/status lê).
+- Adiado: padronizar status nas planilhas em português (risco para a automação de e-mail).
+- Aguardando OK do Leo: histórico de adiamentos, botões +1 dia/+1 semana e backlog de ideias nas Atividades.
+
+## Economia de tokens (como trabalhar aqui)
+- Não leia arquivos inteiros: use o mapa abaixo + `grep -n` e leia só o trecho (`sed -n 'A,Bp'`).
+- Testar o servidor real: `sh scripts/api.sh <ação> '<json>'` (resumo curto; `--full` para tudo). Gravações vão como simulação (`dry:true`) a menos que `--write`. Não usar o Chrome para isso.
+- Testar a tela: servidor local + mock; conferir com texto da página / JS curto. Captura de tela só quando o assunto é visual.
+- Publicar: `sh scripts/publicar.sh "mensagem"` (sobe o ?v=, clasp push/deploy se mudou o servidor, commit e push).
+- Uma sessão por etapa/funcionalidade; atualizar "Onde paramos" antes de encerrar.
+
 ## Regras que não podem ser quebradas
 - **Nunca mostrar preços, valores de contrato ou mensalidades no painel.** A equipe não tem acesso a esses números. Pagamentos aparecem só como marcos (data prevista × data real), nunca com valor.
 - A IA do painel também não pode citar dinheiro (o prompt em `aiInput()` já diz isso — manter).
@@ -12,21 +25,32 @@ Painel de gestão da agência RCS (Real Content Strategy) para a equipe: visão 
 
 ## Arquitetura
 ```
-GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-script/Code.gs)
+GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-script/*.gs)
   login com senha da equipe              lê as planilhas dos clientes (Drive)
   polling de tarefas a cada 60 s         planilha de dados do painel (tarefas + IA)
                                           Mapa de Status (classificação dos status)
                                           API da Anthropic (análise da IA)
 ```
 - Site público: GitHub Pages do repo `realcontentstrategy-coder/rcs-command-center`, branch `main`: `index.html` + `css/` + `js/`. `antigo-index.html` e `producao.html` são versões antigas — não editar.
-- Backend: `apps-script/Code.gs`.
+- Backend: `apps-script/*.gs` (o Apps Script junta todos os arquivos num só escopo global; `Main.gs` sobe primeiro).
   - Projeto Apps Script: `1xyTQOVhE4udSW71qxo7w49l6f-BrT781UH-0nTQ3us_svG0YkZ_ZU7lp`
   - Implantação (URL fixa usada pelo site): `AKfycbwoiQpw0B0yMp-wPyxPj2SE9kSrDq8vBDlofYQMuzqsE_baQYhTw4PRslmnORXoehJzAQ`
   - `API_URL` em `index.html` aponta para `.../macros/s/<implantação>/exec`. Sempre reimplantar **na mesma implantação** para a URL não mudar.
 - Propriedades do script: `PANEL_DATA_ID` (planilha de tarefas/IA `1qBjX30hrteCKYzINMMkrtKqFqK7-et4LIGv4Bbq91gE`), `STATUS_MAP_ID`, `TEAM_PASSWORD`, `ANTHROPIC_API_KEY`.
 - Requisições POST usam `Content-Type: text/plain` para evitar preflight CORS.
 
-## Backend (Code.gs)
+## Backend (apps-script/)
+Mapa dos arquivos:
+| Arquivo | Conteúdo |
+|---|---|
+| `Main.gs` | `CLIENTS`, `CATEGORIES`, modelos de IA, `doGet`/`doPost`, `handle` (roteador de ações) |
+| `Dados.gs` | `getDataV3`, `readClientRowsV3`, `readScriptDocs`, `autorizarLeituraDoDrive` |
+| `Tarefas.gs` | `TASK_COLS`, planilha de dados, `withLock`, add/update/delete/reorder/import de tarefas |
+| `Calendario.gs` | `CAL_COLS`, `STATUS_EN`, `statusEn`, `calContext`, `readCalendar`, `calCellValue`, `calUpdate`, `calAdd` |
+| `Payout.gs` | `payoutData`, `payoutMark` |
+| `Ferramentas.gs` | `sheetSchema`, `latestAI`, `callClaude`, `extractJson`, `runAnalysis`, `setupV3` |
+| `Legado.gs` | leitura v2, Mapa de Status, classificação por IA, `detectColumns`, `parseDate`, utilidades de data |
+
 - `handle(action, p, pw)`: confere senha (`no_password` / `bad_password`) e roteia `ping`, `data`, `tasks`, `task_add`, `task_update`, `task_delete`, `tasks_import`, `ai`.
 - `readCalendar(key, refresh)` (ação `calendar`): calendário do cliente desde 01/08/2026 + backlog aberto sem data, nas colunas do padrão em inglês (`CAL_COLS`, cabeçalhos em português mapeados), status convertido para a lista em inglês (`STATUS_EN`, `statusEn`); status com nome de editor caem no genérico. Colunas de e-mail marketing e extras só em português ficam fora. Cache de 5 min.
 - `sheetSchema(key?)` (ação `sheet_schema`, só leitura): aba, cabeçalhos, listas de opções, tipos e volume desde 01/08/2026 de cada planilha. Não devolve valores das células.
@@ -67,6 +91,7 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
 - Gerente de contas Flávia: Miguel, Lakehouse, OnPod.
 
 ## Como publicar
+- Normal: `sh scripts/publicar.sh "mensagem"` faz tudo abaixo.
 - Site: `git commit` + `git push` em `main` (GitHub Pages atualiza em ~1 min).
 - Backend:
   ```
@@ -75,13 +100,13 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
   ```
   `clasp` precisa de `clasp login` feito uma vez pelo Leo. Configuração inicial feita em 06/12/2026: `appsscript.json` real está em `apps-script/` e o código publicado conferia com o repo.
 - Depois de publicar, teste: `curl -sL "<API_URL>?action=ping"` deve responder `bad_password` (servidor no ar, senha configurada). `no_password` significa que `TEAM_PASSWORD` sumiu das propriedades.
-- O `clasp clone` baixa o código como `Code.js`; no repo ele fica como `Code.gs` (o clasp envia os dois do mesmo jeito).
+- O `clasp clone` baixa os arquivos como `.js`; no repo ficam como `.gs` (o clasp envia os dois do mesmo jeito).
 
 ## Testar antes de publicar
 - Rode `python3 scripts/servidor-local.py` na pasta do repo (ou `painel-local` do `.claude/launch.json`). Não use `python3 -m http.server`: a fila de 5 conexões faz o macOS recusar parte dos `js/` e abra `http://127.0.0.1:8765/index.html`.
-- Em `localhost` o painel carrega `dev/mock.js` e usa **dados falsos**: mesmas ações e formatos do `Code.gs`, entra sem senha, atividades e IA ficam no `localStorage`, faixa laranja "MODO DE TESTE" embaixo. Nada vai para o servidor real.
+- Em `localhost` o painel carrega `dev/mock.js` e usa **dados falsos**: mesmas ações e formatos do servidor, entra sem senha, atividades e IA ficam no `localStorage`, faixa laranja "MODO DE TESTE" embaixo. Nada vai para o servidor real.
   - `?mock=0` usa o servidor real · `?seed=7` sorteia outros dados · `?lento=1` simula espera longa · `RCS_MOCK.reset()` no console zera atividades e IA falsas.
-  - Ao mudar o formato de uma resposta no `Code.gs`, atualize o `dev/mock.js` junto.
+  - Ao mudar o formato de uma resposta no servidor, atualize o `dev/mock.js` junto.
 - Confira no navegador: visão geral, linha do tempo (zoom, rolagem, ciclo), atividades, IA e a largura de celular.
 - `scripts/checar-precos.sh` roda sozinho antes de cada commit (`core.hooksPath=.githooks`) e bloqueia preço, valor ou mensalidade em `index.html`, `css/`, `js/` e `dev/`.
 

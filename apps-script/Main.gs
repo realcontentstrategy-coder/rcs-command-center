@@ -1,0 +1,94 @@
+/**
+ * RCS Command Center - Google Apps Script Web App (v3)
+ * - Lê as planilhas dos clientes e classifica os status pelo "Mapa de Status" (IA para status novos)
+ * - v3: dados completos por linha, atividades da equipe e análise da IA, protegidos por senha
+ *
+ * Propriedades do script (Configurações do projeto > Propriedades do script):
+ *   ANTHROPIC_API_KEY  chave da API da Anthropic
+ *   TEAM_PASSWORD      senha única da equipe para o painel
+ */
+
+const CLIENTS = [
+  { key: "lakehouse", name: "Lakehouse", handle: "@lakehouse", spreadsheetId: "1gQwguAaoWHvysL45ADFpQHA8HOrQKJPDKZI5zEM-Vgw", tabHints: ["Content Calendar"] },
+  { key: "miguel", name: "Theagentmiguel", handle: "@theagentmiguel", spreadsheetId: "1eXdX3R5JIUSeSHKSTHndcmPc_ZkyoZ0xaQRdVRlpwc0", tabHints: ["Content Calendar", "@theagentmiguel", "agent", "Criação", "CC"] },
+  { key: "onpod", name: "OnPod", handle: "@onpod", spreadsheetId: "1SKFYWUTu0Nfb_UjbLkeZECe4f9RY6fEfCk5clwm1Bwo", tabHints: ["Content Calendar"] },
+  { key: "wewrapit", name: "WeWrapIt", handle: "@wewrapit", spreadsheetId: "18l_NrviZr5pYhxmBrDRpHwybiLl8zinbhvCeblHvJuQ", tabHints: ["Content Calendar", "@WeWrapIt", "WeWrapIt", "Criação", "CC"] },
+  { key: "mbtax", name: "MB Tax", handle: "@mbtax", spreadsheetId: "1I9xdCfxnUId7vKHYd9g20v1WB2w7VSgEtAXromoXb-I", tabHints: ["Content Calendar", "@MB", "MB Tax", "Criação", "CC"] },
+  { key: "dzap", name: "DZAP", handle: "@dzapoficial", spreadsheetId: "1YCDYq4UiXwUdc8uDaYNzr6uBEZ8mJYEegdG81Rhz56Y", tabHints: ["Criação de conteúdo", "@DZAP", "DZAP", "Criação", "CC", "Content Calendar"] },
+  { key: "pritcf", name: "Pri TCF", handle: "@pritcf", spreadsheetId: "1RJ6za9NRHmjwsFF7RNRVO7mjuAmOAFSG2oGrNTrXrik", tabHints: ["Criação de conteúdo", "@Pri", "TCF", "Criação", "CC", "Content Calendar"] },
+  { key: "rcs", name: "RCS", handle: "@RealContentStrategy", spreadsheetId: "1v9J5Gk_606DWr4u_NvEMRd-TSh17rZ_I9QQJQY2dNxY", tabHints: ["@RealContentStrategy", "CC", "Content Calendar", "Criação"] },
+  { key: "luielts", name: "Lu IELTS", handle: "@luielts", spreadsheetId: "1jiGkY24wmwKKqmM4b8NCAFjvEA_X4sWcj8KycRi6VMU", tabHints: ["Criação de conteúdo", "@Lu", "IELTS", "Criação", "CC", "Content Calendar"] },
+  { key: "leticia", name: "Leticia", handle: "@leticia", spreadsheetId: "1q6lhuyw-PAVR2PR6_DmLH5Dvo1wKww8k_EcFYptIQgs", tabHints: ["@Leticia", "Leticia", "Criação", "CC", "Content Calendar"] }
+];
+
+// ============================================================
+// ETAPAS DO FLUXO DE PRODUÇÃO (categorias do painel)
+// ============================================================
+const CATEGORIES = {
+  ideia:              "Ideia / banco de ideias, ainda sem roteiro",
+  roteiro:            "Roteiro sendo escrito ou aguardando aprovação do roteiro",
+  a_gravar:           "Roteiro aprovado, aguardando gravação",
+  filmado:            "Vídeo gravado, aguardando o editor começar",
+  em_edicao:          "Em edição, a editar ou voltou para ajustes/alterações",
+  revisao_interna:    "Editado, aguardando aprovação interna da RCS (gestor revisa o trabalho de alguém mais novo)",
+  aguardando_cliente: "Aprovado internamente pela RCS e enviado; aguardando aprovação do cliente",
+  aprovado:           "Aprovado pelo cliente, pronto para agendar/postar",
+  agendado:           "Agendado para publicação",
+  postado:            "Publicado",
+  outros:             "Não é etapa de vídeo (blog, arquivado, cancelado, referência etc.)"
+};
+
+
+
+const AI_MODEL = "claude-haiku-5-5";          // classificação de status
+const AI_MODEL_ANALYSIS = "claude-sonnet-5-5"; // análise da semana
+const MAP_SHEET_NAME = "Mapa de Status";
+const CACHE_MINUTES = 15;
+
+// ============================================================
+// ROTEADOR
+// ============================================================
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  if (!p.action) return json(legacyData());           // painéis antigos
+  return json(handle(p.action, p, p.pw));
+}
+function doPost(e) {
+  let body = {};
+  try { body = JSON.parse(e.postData.contents || "{}"); } catch (err) { return json({ ok: false, error: "invalid body" }); }
+  return json(handle(body.action, body, body.pw));
+}
+function json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+function legacyData() {
+  try { return getAllClientsData(); }
+  catch (error) { return { success: false, error: error.message, timestamp: new Date().toISOString() }; }
+}
+function handle(action, p, pw) {
+  const expected = PropertiesService.getScriptProperties().getProperty("TEAM_PASSWORD");
+  if (!expected) return { ok: false, code: "no_password", error: "Set TEAM_PASSWORD in the script properties." };
+  if (String(pw || "") !== expected) return { ok: false, code: "bad_password", error: "Wrong password." };
+  try {
+    switch (action) {
+      case "ping": return { ok: true };
+      case "data": return { ok: true, data: getDataV3(p.refresh === "1" || p.refresh === true), tasks: listTasks(), ai: latestAI() };
+      case "tasks": return { ok: true, tasks: listTasks(), ai: latestAI() };
+      case "task_add": return { ok: true, task: addTask(p.task || {}) };
+      case "task_update": return { ok: true, task: updateTask(p.id, p.patch || {}) };
+      case "task_delete": deleteTask(p.id); return { ok: true };
+      case "calendar": return { ok: true, calendar: readCalendar(p.client || "", p.refresh === true || p.refresh === "1") };
+      case "cal_update": return { ok: true, ...calUpdate(p.client || "", p.row, p.patch || {}, p.expect || {}, !!p.dry) };
+      case "cal_add": return { ok: true, ...calAdd(p.client || "", p.values || {}, !!p.dry) };
+      case "payout": return { ok: true, payout: payoutData(p.refresh === true || p.refresh === "1") };
+      case "payout_mark": return { ok: true, ...payoutMark(p.items || [], p.date || "", !!p.dry) };
+      case "sheet_schema": return { ok: true, schema: sheetSchema(p.client || "") };
+      case "task_reorder": return { ok: true, count: reorderTasks(p.ids || [], p.moved || "", p.patch || null) };
+      case "tasks_import": return { ok: true, count: importTasks(p.tasks || []) };
+      case "ai": return { ok: true, ai: runAnalysis(String(p.prompt || "")) };
+      default: return { ok: false, error: "unknown action" };
+    }
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
