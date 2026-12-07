@@ -1,0 +1,123 @@
+// ── Configuração ─────────────────────────────────────────────
+const DRIVE = 'Google Drive', TOOL = 'download_file_content';
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const TEAM = ['Let','Leo','Mony','Flávia'];
+const SOURCES = [
+  {key:'lakehouse', name:'Lakehouse',    id:'1gQwguAaoWHvysL45ADFpQHA8HOrQKJPDKZI5zEM-Vgw', am:'Flávia', target:12, gids:{'Content Calendar':662547125}},
+  {key:'miguel',    name:'Agent Miguel', id:'1eXdX3R5JIUSeSHKSTHndcmPc_ZkyoZ0xaQRdVRlpwc0', am:'Flávia', target:10, gids:{'Content Calendar':662547125}},
+  {key:'onpod',     name:'OnPod',        id:'1SKFYWUTu0Nfb_UjbLkeZECe4f9RY6fEfCk5clwm1Bwo', am:'Flávia', target:20, gids:{'Content Calendar':662547125}},
+  {key:'wewrapit',  name:'We Wrap It',   id:'18l_NrviZr5pYhxmBrDRpHwybiLl8zinbhvCeblHvJuQ', am:'Mony',   target:20, gids:{'Content Calendar':1620537073}},
+  {key:'mbtax',     name:'MB Tax',       id:'1I9xdCfxnUId7vKHYd9g20v1WB2w7VSgEtAXromoXb-I', am:'Mony',   target:20, gids:{'Content Calendar':1022550211,'Testes':317999945}},
+  {key:'dzap',      name:'DZAP',         id:'1YCDYq4UiXwUdc8uDaYNzr6uBEZ8mJYEegdG81Rhz56Y', am:'Mony',   target:0,  gids:{'Criação de conteúdo':662547125,'Testes':317999945}},
+  {key:'pritcf',    name:'Pri TCF',      id:'1RJ6za9NRHmjwsFF7RNRVO7mjuAmOAFSG2oGrNTrXrik', am:'Mony',   target:0,  gids:{'Criação de conteúdo':1997315328,'Testes':317999945}},
+  {key:'rcs',       name:'RCS',          id:'1v9J5Gk_606DWr4u_NvEMRd-TSh17rZ_I9QQJQY2dNxY', am:'Let',    target:0,  gids:{}},
+  {key:'luielts',   name:'Lu IELTS',     id:'1jiGkY24wmwKKqmM4b8NCAFjvEA_X4sWcj8KycRi6VMU', am:'',       target:0,  gids:{'Criação de conteúdo':662547125}, off:true},
+];
+SOURCES.forEach(s => s.color = '#57606a');
+SOURCES.push({key:'leticia', name:'Leticia', am:'Let', target:0, gids:{}, off:true});
+const OTHER_CLIENTS = ['Hacene','LeticiainOttawa','Leticiaamsantos','Geral'];
+const CONTRACTS = { lakehouse:{d0:'2026-09-01', n:12}, miguel:{d0:'2026-09-02', n:10}, onpod:{d0:'2026-09-26', n:20},
+  wewrapit:{d0:'2026-10-05', n:20, monthly:true, paid:['2026-10-05','2026-11-05']} };
+
+// etapas de produção: uma escala única para todos os clientes
+const STAGES = [
+  {k:'idea',      l:'Ideia',          c:'#e5e7eb', s:'#9ca3af', g:'Pré-produção'},
+  {k:'script',    l:'Roteiro',        c:'#fde047', s:'#a16207', g:'Pré-produção'},
+  {k:'torecord',  l:'A gravar',       c:'#fb923c', s:'#c2410c', g:'Pré-produção'},
+  {k:'recorded',  l:'Gravado',        c:'#86efac', s:'#15803d', g:'Produção'},
+  {k:'editing',   l:'Em edição',      c:'#16a34a', s:'#14532d', g:'Produção'},
+  {k:'edited',    l:'Revisão interna',c:'#c4b5fd', s:'#6d28d9', g:'Aprovação'},
+  {k:'client',    l:'Com o cliente',  c:'#8b5cf6', s:'#5b21b6', g:'Aprovação'},
+  {k:'approved',  l:'Aprovado',       c:'#2563eb', s:'#1e3a8a', g:'Aprovação'},
+  {k:'scheduled', l:'Agendado',       c:'#22d3ee', s:'#0e7490', g:'Publicação'},
+  {k:'posted',    l:'Postado',        c:'#111827', s:'#111827', g:'Publicação'},
+];
+const STAGE = Object.fromEntries(STAGES.map((x,i) => [x.k, {...x, i}]));
+STAGE.none = {k:'none', l:'Planejado', c:'none', s:'#8c959f', i:-1};
+
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+const ls = {
+  get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch{return d;} },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} }
+};
+const ymd = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const defaultSince = () => ymd(new Date(TODAY.getFullYear(), TODAY.getMonth()-1, 1));
+let enabled = ls.get('rcs_cc_enabled', null) || Object.fromEntries(SOURCES.map(s=>[s.key,!s.off]));
+let since = ls.get('rcs_cc_since', defaultSince());
+const STATE = {}; SOURCES.forEach(s => STATE[s.key] = {state:'idle', rows:[]});
+
+// ── Utilidades ───────────────────────────────────────────────
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => { const s=String(u||'').trim(); return /^https:\/\//i.test(s) ? s : ''; };
+const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();
+const $ = id => document.getElementById(id);
+const DAY = 86400000;
+function parseDate(val){
+  if (!val && val !== 0) return null;
+  if (val instanceof Date) { const d=new Date(val.getFullYear(),val.getMonth(),val.getDate()); return isNaN(d)?null:d; }
+  const s = String(val).trim();
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if (m) { const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(y, +m[2]-1, +m[1]); }
+  m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3]);
+  if (/^\d{5}(\.\d+)?$/.test(s)) { const d=new Date(Math.round((parseFloat(s)-25569)*DAY)); return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()); }
+  return null;
+}
+const fmtDate = d => d ? d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) : '—';
+const daysFromToday = d => d ? Math.round((d - TODAY) / DAY) : null;
+const addDays = (d,n) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n);
+const dkey = d => Math.round(d.getTime()/DAY);
+
+function normalizeStatus(raw){
+  const s = norm(raw);
+  if (!s) return 'none';
+  if (/cancel/.test(s)) return 'canceled';
+  if (/post(ado|ed)|publica|publish|no ar/.test(s)) return 'posted';
+  if (/agend|schedul/.test(s)) return 'scheduled';
+  if (/aprovad|approved/.test(s)) return 'approved';
+  if (/change|ajuste|alterac|revis|refaz|reprova/.test(s)) return 'editing';
+  if (/edited|editado|pronto|ready|entregue|delivered/.test(s)) return 'edited';
+  if (/editing|editando|em edic|in progress|andamento/.test(s)) return 'editing';
+  if (/to edit|a editar|recorded|gravad|bruto/.test(s)) return 'recorded';
+  if (/roteiro|script|pre[- ]?prod|to record|gravar|escrev/.test(s)) return 'script';
+  return 'none';
+}
+const isDone = r => r._ns === 'posted' || r._ns === 'scheduled';
+const hasRaw = r => { const v = norm(r.raw); return !!(r.rawLink || (v && !['nao','no','❌','-'].includes(v))); };
+const isBlocked = r => !isDone(r) && ['idea','script','torecord','none'].includes(r._ns) && !hasRaw(r) && !!r._date && daysFromToday(r._date) <= 10;
+const noEditor = r => ['recorded','editing'].includes(r._ns) && !String(r.editor||'').trim();
+const isLate = r => !isDone(r) && r._date && r._date < TODAY;
+function urgencyOf(r){
+  if (isDone(r)) return 'posted';
+  if (!r._date) return 'no-date';
+  const diff = daysFromToday(r._date);
+  return diff < 0 ? 'overdue' : diff <= 2 ? 'crit' : diff <= 5 ? 'soon' : 'ok';
+}
+const urgencyClass = u => ({overdue:'urg-overdue',crit:'urg-crit',soon:'urg-soon'}[u] || '');
+function urgencyBadge(r){
+  if (isDone(r)) return '';
+  if (!r._date) return `<span class="badge b-gray">Backlog</span>`;
+  const diff = daysFromToday(r._date);
+  if (diff < 0) return `<span class="badge b-red">${Math.abs(diff)}d atraso</span>`;
+  if (diff === 0) return `<span class="badge b-orange">Hoje</span>`;
+  if (diff === 1) return `<span class="badge b-orange">Amanhã</span>`;
+  return `<span class="badge ${diff<=2?'b-orange':diff<=5?'b-yellow':'b-gray'}">${diff}d</span>`;
+}
+function stageDot(ns, dashed){
+  const st = STAGE[ns] || STAGE.none;
+  return `<span class="dot" style="background:${dashed||st.c==='none'?'transparent':st.c};border-color:${st.s};${dashed?'border-style:dashed':''}"></span>`;
+}
+const statusBadge = r => `<span class="badge b-gray" title="${esc(r.status)}">${stageDot(r._ns, !r._date && !isDone(r))}${esc(r.status || STAGE[r._ns]?.l || '—')}</span>`;
+const byDate = (a,b) => (a._date||new Date(2099,0,1)) - (b._date||new Date(2099,0,1));
+const srcOf = key => SOURCES.find(s => s.key === key);
+const pill = name => `<span class="c-pill">${esc(name)}</span>`;
+const clientPill = r => pill(r._client);
+const titleOf = r => String(r.title || r.category || (r.script ? String(r.script).slice(0,70)+'…' : '(sem título)'));
+function rowUrl(r){
+  const s = srcOf(r._key); if (!s) return '';
+  const gid = s.gid;
+  return `https://docs.google.com/spreadsheets/d/${s.id}/edit` + (gid != null ? `#gid=${gid}&range=A${r._row}` : '');
+}
+const titleCell = r => `<a class="row-link" href="${esc(rowUrl(r))}" target="_blank" rel="noopener" title="Abrir na planilha">${esc(titleOf(r))}</a>`;
+const linkCell = (u, label='Abrir') => { const s=safeUrl(u); return s ? `<a href="${esc(s)}" target="_blank" rel="noopener">${label}</a>` : '<span class="faint">—</span>'; };
+const tip = (text, detail, cls='') => detail ? `<span class="tip ${cls}" tabindex="0" data-tip="${esc(detail)}">${text}</span>` : text;
