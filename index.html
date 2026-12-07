@@ -8,7 +8,7 @@
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/painel.css?v=14">
+<link rel="stylesheet" href="css/painel.css?v=15">
 </head>
 <body>
 
@@ -60,7 +60,6 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
       <select class="filter-select" id="t-fclient"><option value="">Todos os clientes</option></select>
       <select class="filter-select" id="t-fowner"><option value="">Todas as pessoas</option></select>
       <label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="t-showdone"> Concluídas</label>
-      <button class="btn-sm" id="t-cancel-edit" type="button" hidden>Cancelar edição</button>
     </div>
     <section class="improve" id="improve" hidden></section>
     <div class="board" id="board"></div>
@@ -99,6 +98,28 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </form>
 </div>
 
+<div class="overlay" id="task-modal" hidden>
+  <form class="modal task-modal" id="tm-form" role="dialog" aria-label="Atividade" autocomplete="off">
+    <input class="inp tm-title" id="tm-text" maxlength="600" aria-label="Título" required>
+    <div class="tm-grid">
+      <label>Tipo<select class="inp" id="tm-kind"><option value="">Atividade</option><option value="melhoria">Melhoria gestão/tec</option></select></label>
+      <label>Situação<select class="inp" id="tm-status"><option value="todo">A fazer</option><option value="doing">Em andamento</option><option value="done">Concluída</option></select></label>
+      <label>Pessoa<select class="inp" id="tm-owner"></select></label>
+      <label>Cliente<select class="inp" id="tm-client"></select></label>
+      <label>Prazo<input class="inp" id="tm-due" type="date"></label>
+    </div>
+    <label class="tm-desc-l">Descrição<textarea class="inp" id="tm-desc" rows="9" maxlength="5000" placeholder="Contexto, links, próximos passos…"></textarea></label>
+    <div class="faint" id="tm-meta" style="font-size:11px"></div>
+    <div class="muted" id="tm-msg" style="font-size:12px;min-height:14px"></div>
+    <div class="modal-actions">
+      <button class="btn-sm danger-txt" id="tm-del" type="button" style="margin-right:auto">Apagar</button>
+      <button class="btn-sm" id="tm-top" type="button">Mover para o topo</button>
+      <button class="btn-sm" id="tm-cancel" type="button">Fechar</button>
+      <button class="btn-sm btn-primary" id="tm-save" type="submit">Salvar</button>
+    </div>
+  </form>
+</div>
+
 <div class="overlay" id="overlay" hidden>
   <div class="modal" role="dialog" aria-labelledby="src-title">
     <h2 id="src-title">Fontes</h2>
@@ -108,14 +129,14 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
-<script src="js/config.js?v=14"></script>
-<script src="js/api.js?v=14"></script>
-<script src="js/montagem.js?v=14"></script>
-<script src="js/visao-geral.js?v=14"></script>
-<script src="js/linha-do-tempo.js?v=14"></script>
-<script src="js/fila-editores.js?v=14"></script>
-<script src="js/atividades.js?v=14"></script>
-<script src="js/ia.js?v=14"></script>
-<script src="js/app.js?v=14"></script>
+<script src="js/config.js?v=15"></script>
+<script src="js/api.js?v=15"></script>
+<script src="js/montagem.js?v=15"></script>
+<script src="js/visao-geral.js?v=15"></script>
+<script src="js/linha-do-tempo.js?v=15"></script>
+<script src="js/fila-editores.js?v=15"></script>
+<script src="js/atividades.js?v=15"></script>
+<script src="js/ia.js?v=15"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>

@@ -52,10 +52,14 @@ $('overlay').addEventListener('click', e => { if (e.target.id === 'overlay') hid
 $('src-list').addEventListener('change', e => { const k = e.target.dataset?.src; if (k && draft) draft[k] = e.target.checked; });
 $('btn-refresh').addEventListener('click', refreshAll);
 $('task-form').addEventListener('submit', saveTask);
-$('t-cancel-edit').addEventListener('click', () => { cancelEdit(); $('t-text').value=''; $('t-due').value=''; });
+$('tm-form').addEventListener('submit', saveOpenTask);
+$('tm-cancel').addEventListener('click', closeTask);
+$('tm-del').addEventListener('click', deleteOpenTask);
+$('tm-top').addEventListener('click', moveOpenToTop);
+$('task-modal').addEventListener('click', e => { if (e.target.id === 'task-modal') closeTask(); });
 $('t-group').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; tGroup = b.dataset.g; $('t-group').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderTasks(); });
 ['t-fclient','t-fowner','t-showdone'].forEach(id => $(id).addEventListener('change', renderTasks));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePop(); if (!$('overlay').hidden) hideSources(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePop(); if (!$('task-modal').hidden) closeTask(); if (!$('overlay').hidden) hideSources(); } });
 
 // ── Início ───────────────────────────────────────────────────
 fillTaskSelects(); buildAll(); renderTasks();

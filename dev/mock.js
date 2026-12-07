@@ -100,14 +100,14 @@
   }
 
   // atividades: ficam no localStorage deste navegador, separadas das reais
-  const TASK_COLS = ['id', 'text', 'owner', 'client', 'due', 'status', 'created', 'meeting', 'done_at', 'updated'];
+  const TASK_COLS = ['id', 'text', 'owner', 'client', 'due', 'status', 'created', 'meeting', 'done_at', 'updated', 'kind', 'desc', 'prio'];
   function seedTasks() {
     const now = Date.now();
     const t = (i, text, owner, client, due, status) => ({ id: 'm' + i, text, owner, client, due: due == null ? '' : ymd(add(today, due)), status,
       created: String(now - i * 3600e3), meeting: '', done_at: status === 'done' ? String(now) : '', updated: String(now) });
     return [
       t(1, '[teste] Cobrar brutos da semana', 'Mony', 'MB Tax', -1, 'todo'),
-      t(2, '[teste] Revisar roteiros do próximo lote', 'Let', 'Lakehouse', 2, 'doing'),
+      { ...t(2, '[teste] Revisar roteiros do próximo lote', 'Let', 'Lakehouse', 2, 'doing'), desc: '[teste] Conferir os roteiros S13 a S24.\nVer se os ganchos seguem o padrão novo.' },
       t(3, '[teste] Marcar gravação', 'Flávia', 'OnPod', 5, 'todo'),
       t(4, '[teste] Ajustar legenda dos agendados', 'Leo', 'We Wrap It', null, 'todo'),
       t(5, '[teste] Enviar vídeos para aprovação', 'Flávia', 'Agent Miguel', 0, 'done'),
@@ -119,6 +119,8 @@
   function clean(t) {
     const out = {};
     ['text', 'owner', 'client', 'due', 'status', 'meeting', 'kind'].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 400); });
+    if (t.desc != null) out.desc = String(t.desc).slice(0, 5000);
+    if (t.prio != null) out.prio = /^-?\d+(\.\d+)?$/.test(String(t.prio)) ? String(t.prio) : '';
     if (out.status && !['todo', 'doing', 'done'].includes(out.status)) out.status = 'todo';
     if (out.due && !/^\d{4}-\d{2}-\d{2}$/.test(out.due)) out.due = '';
     return out;
@@ -157,7 +159,7 @@
       case 'task_add': {
         await wait(150); const c = clean(p.task || {}); if (!c.text) return { ok: false, error: 'Atividade sem texto' };
         const now = String(Date.now());
-        const task = { id: 't' + now, text: c.text, owner: c.owner || '', client: c.client || '', due: c.due || '', status: c.status || 'todo', created: now, meeting: c.meeting || '', done_at: '', updated: now, kind: c.kind || '' };
+        const task = { id: 't' + now, text: c.text, owner: c.owner || '', client: c.client || '', due: c.due || '', status: c.status || 'todo', created: now, meeting: c.meeting || '', done_at: '', updated: now, kind: c.kind || '', desc: c.desc || '', prio: c.prio || '' };
         const list = loadTasks(); list.push(task); saveTasks(list); return { ok: true, task };
       }
       case 'task_update': {
@@ -167,6 +169,13 @@
         if (c.status === 'done' && !cur.done_at) cur.done_at = String(Date.now());
         if (c.status && c.status !== 'done') cur.done_at = '';
         cur.updated = String(Date.now()); saveTasks(list); return { ok: true, task: cur };
+      }
+      case 'task_reorder': {
+        await wait(150); const list = loadTasks(); const pos = {}; (p.ids || []).forEach((id, i) => { pos[String(id)] = i; });
+        const c = p.patch ? clean(p.patch) : {};
+        list.forEach(t => { if (pos[t.id] != null) t.prio = String(pos[t.id]);
+          if (p.moved && t.id === String(p.moved)) { ['owner', 'client'].forEach(k => { if (c[k] != null) t[k] = c[k]; }); t.updated = String(Date.now()); } });
+        saveTasks(list); return { ok: true, count: Object.keys(pos).length };
       }
       case 'task_delete': await wait(150); saveTasks(loadTasks().filter(t => t.id !== String(p.id))); return { ok: true };
       case 'tasks_import': {

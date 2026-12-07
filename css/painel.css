@@ -194,3 +194,17 @@ a.row-link{color:var(--fg);font-weight:500}a.row-link:hover{color:var(--accent)}
 .improve .eq-sub{margin-bottom:8px}
 .improve-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px}
 .t-kind{font-size:10px;font-weight:700;letter-spacing:.04em;color:#92400e}
+.task[draggable]{cursor:grab}
+.task.dragging{opacity:.45}
+.task .t-text[data-act],.task .t-desc{cursor:pointer}
+.t-desc{font-size:11.5px;color:var(--fg3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drop-before{box-shadow:0 -3px 0 0 var(--blue,#2563eb)}
+.drop-after{box-shadow:0 3px 0 0 var(--blue,#2563eb)}
+.drop-zone{outline:2px dashed var(--border);outline-offset:2px}
+.task-modal{width:min(680px,100%)}
+.tm-title{font-size:16px;font-weight:600}
+.tm-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.tm-grid label,.tm-desc-l{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--fg2)}
+.tm-desc-l textarea{resize:vertical;font:inherit;font-size:13px;line-height:1.45}
+.danger-txt{color:var(--red)}
+@media (max-width:760px){.tm-grid{grid-template-columns:1fr 1fr}}
