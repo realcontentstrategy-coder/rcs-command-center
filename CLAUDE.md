@@ -59,7 +59,12 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
 - O `clasp clone` baixa o código como `Code.js`; no repo ele fica como `Code.gs` (o clasp envia os dois do mesmo jeito).
 
 ## Testar antes de publicar
-Abra `index.html` localmente com um servidor simples (`python3 -m http.server`) e um mock da API. Confira no navegador: login, visão geral, linha do tempo (zoom, rolagem, ciclo), atividades. Verifique a largura de celular.
+- Rode `python3 -m http.server 8765 --bind 127.0.0.1` na pasta do repo (ou use `painel-local` do `.claude/launch.json`) e abra `http://127.0.0.1:8765/index.html`.
+- Em `localhost` o painel carrega `dev/mock.js` e usa **dados falsos**: mesmas ações e formatos do `Code.gs`, entra sem senha, atividades e IA ficam no `localStorage`, faixa laranja "MODO DE TESTE" embaixo. Nada vai para o servidor real.
+  - `?mock=0` usa o servidor real · `?seed=7` sorteia outros dados · `?lento=1` simula espera longa · `RCS_MOCK.reset()` no console zera atividades e IA falsas.
+  - Ao mudar o formato de uma resposta no `Code.gs`, atualize o `dev/mock.js` junto.
+- Confira no navegador: visão geral, linha do tempo (zoom, rolagem, ciclo), atividades, IA e a largura de celular.
+- `scripts/checar-precos.sh` roda sozinho antes de cada commit (`core.hooksPath=.githooks`) e bloqueia preço, valor ou mensalidade em `index.html`, `css/`, `js/` e `dev/`.
 
 ## Pendências conhecidas
 - Subdomínio `painel.rcsagency.ca` (DNS na GoDaddy) apontando para o GitHub Pages — aguarda o Leo autorizar.

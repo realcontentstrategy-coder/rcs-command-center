@@ -1,0 +1,177 @@
+// ── Modo de teste local (dados falsos) ───────────────────────
+// Carregado só em localhost (ver o <head> do index.html). Nunca roda no GitHub Pages.
+// Responde às mesmas ações do apps-script/Code.gs, no mesmo formato, sem tocar nas planilhas reais.
+// A regra do painel vale aqui também: nada de dinheiro nos dados falsos.
+// Opções na URL: ?mock=0 usa o servidor real · ?seed=7 muda os dados sorteados · ?lento=1 simula ~3 s de espera
+(function () {
+  const Q = new URLSearchParams(location.search);
+  const SEED = Number(Q.get('seed')) || 1;
+  const SLOW = Q.get('lento') === '1';
+  const TASKS_KEY = 'rcs_mock_tasks_v1';
+
+  // entra direto no painel (a senha do modo de teste não é a senha real da equipe)
+  try { if (!JSON.parse(localStorage.getItem('rcs_cc_pw') || '""')) localStorage.setItem('rcs_cc_pw', '"teste-local"'); } catch {}
+
+  // sorteio repetível: os mesmos dados a cada recarga, para comparar antes × depois
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+  // mesmas chaves e metas do SOURCES/CONTRACTS do index.html; o conteúdo das linhas é inventado
+  const CLIENTS = [
+    { key: 'lakehouse', name: 'Lakehouse', target: 12, d0: '2026-09-01' },
+    { key: 'miguel', name: 'Theagentmiguel', target: 10, d0: '2026-09-02' },
+    { key: 'onpod', name: 'OnPod', target: 20, d0: '2026-09-26' },
+    { key: 'wewrapit', name: 'WeWrapIt', target: 20, d0: '2026-10-05' },
+    { key: 'mbtax', name: 'MB Tax', target: 20 },
+    { key: 'dzap', name: 'DZAP', target: 0 },
+    { key: 'pritcf', name: 'Pri TCF', target: 0 },
+    { key: 'rcs', name: 'RCS', target: 0 },
+    { key: 'luielts', name: 'Lu IELTS', target: 0 },
+    { key: 'leticia', name: 'Leticia', target: 0 },
+  ];
+  const STATUS_TEXT = {
+    postado: ['Postado', 'Posted'], agendado: ['Agendado', 'Scheduled'], aprovado: ['Aprovado pelo cliente', 'Approved'],
+    aguardando_cliente: ['Enviado ao cliente', 'Waiting client'], revisao_interna: ['Editado', 'Edited'], em_edicao: ['Em edição', 'Ajustes'],
+    filmado: ['Gravado', 'To edit'], a_gravar: ['A gravar', 'To record'], roteiro: ['Roteiro', 'Script'], ideia: ['Ideia', 'Banco de ideias'],
+    outros: ['Cancelado'],
+  };
+  const EDITORS = ['Editor Teste A', 'Editor Teste B', 'Editor Teste C'];
+  const TOPICS = ['3 erros comuns', 'Bastidores da semana', 'Pergunta do seguidor', 'Antes e depois', 'Mito ou verdade', 'Dica rápida',
+    'Tour pelo espaço', 'Tendência do mês', 'Passo a passo', 'Depoimento (fictício)', 'Lista de checagem', 'Resposta a comentário'];
+  const CATEGORIES = { ideia: '', roteiro: '', a_gravar: '', filmado: '', em_edicao: '', revisao_interna: '', aguardando_cliente: '', aprovado: '', agendado: '', postado: '', outros: '' };
+
+  function clientRows(c, r) {
+    const pick = a => a[Math.floor(r() * a.length)];
+    const rows = []; let n = 0;
+    const push = (cat, date, opts = {}) => {
+      n++;
+      const filmed = ['filmado', 'em_edicao', 'revisao_interna', 'aguardando_cliente', 'aprovado', 'agendado', 'postado'].includes(cat);
+      rows.push({
+        row: n + 1, date: date ? ymd(date) : '', delivery: date && !['postado', 'agendado'].includes(cat) ? ymd(add(date, -3)) : '',
+        statusRaw: pick(STATUS_TEXT[cat]), status: cat,
+        title: `[teste] ${pick(TOPICS)} #${String(n).padStart(2, '0')}`, category: pick(['Reels', 'Carrossel', 'Story']),
+        editor: filmed && !opts.noEditor ? pick(EDITORS) : '',
+        raw: filmed ? 'sim' : '', rawLink: filmed ? 'https://example.com/bruto/' + c.key + '-' + n : '',
+        editedLink: ['revisao_interna', 'aguardando_cliente', 'aprovado', 'agendado', 'postado'].includes(cat) ? 'https://example.com/editado/' + c.key + '-' + n : '',
+        igLink: cat === 'postado' ? 'https://example.com/post/' + c.key + '-' + n : '',
+      });
+    };
+    // postados: um ciclo completo e o seguinte pela metade (para testar o seletor de ciclo)
+    const nPosted = c.target ? c.target + Math.floor(c.target * (0.4 + r() * 0.4)) : 6 + Math.floor(r() * 6);
+    const start = c.d0 ? add(new Date(c.d0 + 'T00:00'), 28) : add(today, -70);
+    const span = Math.max(10, Math.round((add(today, -2) - start) / 86400000));
+    for (let i = 0; i < nPosted; i++) push('postado', add(start, Math.round(i * span / nPosted)));
+    // fila em andamento: etapas mais adiantadas com datas mais próximas, algumas já atrasadas
+    const pipeline = [['agendado', 1, 4], ['aprovado', -1, 6], ['aguardando_cliente', -4, 8], ['revisao_interna', -3, 10], ['em_edicao', -6, 12],
+      ['filmado', -2, 14], ['a_gravar', 2, 16], ['roteiro', 6, 22], ['ideia', 10, 28]];
+    pipeline.forEach(([cat, from, to]) => {
+      const k = 1 + Math.floor(r() * 2);
+      for (let i = 0; i < k; i++) push(cat, add(today, from + Math.floor(r() * (to - from + 1))), { noEditor: cat === 'filmado' && i === 0 });
+    });
+    // backlog sem data e um cancelado (que o painel deve esconder)
+    push('ideia', null); push('roteiro', null); push('outros', add(today, 3));
+    return rows;
+  }
+
+  function data() {
+    const clients = CLIENTS.map((c, i) => ({
+      key: c.key, name: c.name, spreadsheetId: 'teste', sheetName: 'Content Calendar (teste)', gid: 0,
+      rows: clientRows(c, rng(SEED * 1000 + i)), error: null,
+    }));
+    return { at: new Date().toISOString(), categories: CATEGORIES, statusMapUrl: 'https://example.com/mapa-de-status', clients };
+  }
+
+  // atividades: ficam no localStorage deste navegador, separadas das reais
+  const TASK_COLS = ['id', 'text', 'owner', 'client', 'due', 'status', 'created', 'meeting', 'done_at', 'updated'];
+  function seedTasks() {
+    const now = Date.now();
+    const t = (i, text, owner, client, due, status) => ({ id: 'm' + i, text, owner, client, due: due == null ? '' : ymd(add(today, due)), status,
+      created: String(now - i * 3600e3), meeting: '', done_at: status === 'done' ? String(now) : '', updated: String(now) });
+    return [
+      t(1, '[teste] Cobrar brutos da semana', 'Mony', 'MB Tax', -1, 'todo'),
+      t(2, '[teste] Revisar roteiros do próximo lote', 'Let', 'Lakehouse', 2, 'doing'),
+      t(3, '[teste] Marcar gravação', 'Flávia', 'OnPod', 5, 'todo'),
+      t(4, '[teste] Ajustar legenda dos agendados', 'Leo', 'We Wrap It', null, 'todo'),
+      t(5, '[teste] Enviar vídeos para aprovação', 'Flávia', 'Agent Miguel', 0, 'done'),
+    ];
+  }
+  const loadTasks = () => { try { const v = JSON.parse(localStorage.getItem(TASKS_KEY)); if (Array.isArray(v)) return v; } catch {} const s = seedTasks(); saveTasks(s); return s; };
+  const saveTasks = list => localStorage.setItem(TASKS_KEY, JSON.stringify(list));
+  function clean(t) {
+    const out = {};
+    ['text', 'owner', 'client', 'due', 'status', 'meeting'].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 400); });
+    if (out.status && !['todo', 'doing', 'done'].includes(out.status)) out.status = 'todo';
+    if (out.due && !/^\d{4}-\d{2}-\d{2}$/.test(out.due)) out.due = '';
+    return out;
+  }
+
+  const AI_KEY = 'rcs_mock_ai_v1';
+  let aiState = (() => { try { return JSON.parse(localStorage.getItem(AI_KEY)); } catch { return null; } })();
+  function fakeAI() {
+    const item = (t, d) => ({ t: '[teste] ' + t, d });
+    return { at: Date.now(), result: {
+      resumo: '[teste] Análise de exemplo gerada pelo modo local, sem IA de verdade.',
+      pessoas: [
+        { pessoa: 'Let', itens: [item('Aprovar revisões internas', 'Há vídeos parados em revisão interna em dois clientes.')] },
+        { pessoa: 'Leo', itens: [item('Conferir agendados', 'Os agendados desta semana estão sem legenda final.')] },
+        { pessoa: 'Mony', itens: [item('Cobrar brutos', 'MB Tax tem itens próximos sem bruto.'), item('Fechar ciclo', 'We Wrap It perto de completar o lote.')] },
+        { pessoa: 'Flávia', itens: [item('Destravar aprovação', 'OnPod tem vídeos com o cliente há mais de 3 dias.')] },
+      ],
+      clientes: [
+        { cliente: 'Lakehouse', situacao: 'ok', t: '[teste] Em dia', d: 'Ciclo dentro do previsto.' },
+        { cliente: 'OnPod', situacao: 'atencao', t: '[teste] Aprovação lenta', d: 'Itens com o cliente acumulando.' },
+        { cliente: 'MB Tax', situacao: 'critico', t: '[teste] Atrasos', d: 'Três itens atrasados nesta semana.' },
+      ],
+      alertas: [item('Editor sem fila definida', 'Um vídeo gravado está sem editor.')],
+    } };
+  }
+
+  const wait = ms => new Promise(res => setTimeout(res, SLOW ? ms * 8 : ms));
+
+  async function handle(action, p) {
+    if (!p.pw) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
+    if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Senha incorreta.' };
+    switch (action) {
+      case 'ping': await wait(150); return { ok: true };
+      case 'data': await wait(400); return { ok: true, data: data(), tasks: loadTasks(), ai: aiState };
+      case 'tasks': await wait(150); return { ok: true, tasks: loadTasks(), ai: aiState };
+      case 'task_add': {
+        await wait(150); const c = clean(p.task || {}); if (!c.text) return { ok: false, error: 'Atividade sem texto' };
+        const now = String(Date.now());
+        const task = { id: 't' + now, text: c.text, owner: c.owner || '', client: c.client || '', due: c.due || '', status: c.status || 'todo', created: now, meeting: c.meeting || '', done_at: '', updated: now };
+        const list = loadTasks(); list.push(task); saveTasks(list); return { ok: true, task };
+      }
+      case 'task_update': {
+        await wait(150); const list = loadTasks(); const cur = list.find(t => t.id === String(p.id));
+        if (!cur) return { ok: false, error: 'Atividade não encontrada' };
+        const c = clean(p.patch || {}); Object.assign(cur, c);
+        if (c.status === 'done' && !cur.done_at) cur.done_at = String(Date.now());
+        if (c.status && c.status !== 'done') cur.done_at = '';
+        cur.updated = String(Date.now()); saveTasks(list); return { ok: true, task: cur };
+      }
+      case 'task_delete': await wait(150); saveTasks(loadTasks().filter(t => t.id !== String(p.id))); return { ok: true };
+      case 'tasks_import': {
+        await wait(150); const list = loadTasks(); const ids = new Set(list.map(t => t.id));
+        const add = (p.tasks || []).filter(t => t && t.id && !ids.has(String(t.id)));
+        add.forEach(t => list.push(Object.fromEntries(TASK_COLS.map(k => [k, String(t[k] ?? '')])))); saveTasks(list); return { ok: true, count: add.length };
+      }
+      case 'ai': await wait(1200); aiState = fakeAI(); localStorage.setItem(AI_KEY, JSON.stringify(aiState)); return { ok: true, ai: aiState };
+      default: return { ok: false, error: 'ação desconhecida' };
+    }
+  }
+
+  window.RCS_MOCK = (action, params) => handle(action, params || {});
+  window.RCS_MOCK.reset = () => { localStorage.removeItem(TASKS_KEY); localStorage.removeItem(AI_KEY); aiState = null; };
+  // faixa fixa para ninguém confundir com o painel real
+  document.addEventListener('DOMContentLoaded', () => {
+    const b = document.createElement('div');
+    b.textContent = 'MODO DE TESTE · dados falsos';
+    b.setAttribute('role', 'status');
+    b.style.cssText = 'position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:9999;background:#b45309;color:#fff;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;padding:6px 10px;white-space:nowrap;border-radius:999px;pointer-events:none;opacity:.92';
+    document.body.appendChild(b);
+  });
+  console.info('[RCS] Modo de teste local: dados falsos. Use ?mock=0 para o servidor real.');
+})();

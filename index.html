@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RCS Command Center</title>
+<script>/* modo de teste: só em localhost carrega dados falsos (dev/mock.js); ?mock=0 usa o servidor real */
+if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
@@ -425,11 +427,15 @@ const CAT_TO_STAGE = {ideia:'idea', roteiro:'script', a_gravar:'torecord', filma
   aguardando_cliente:'client', aprovado:'approved', agendado:'scheduled', postado:'posted', outros:'canceled'};
 
 async function api(action, params = {}, post = false){
-  let res;
-  if (post) res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({action, pw: PW, ...params})});
-  else { const q = new URLSearchParams({action, pw: PW, ...params}); res = await fetch(API_URL + '?' + q.toString()); }
-  if (!res.ok) throw Object.assign(new Error('Servidor respondeu ' + res.status), {code:'http'});
-  const j = await res.json();
+  let j;
+  if (window.RCS_MOCK) j = await window.RCS_MOCK(action, {pw: PW, ...params});   // modo de teste local
+  else {
+    let res;
+    if (post) res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({action, pw: PW, ...params})});
+    else { const q = new URLSearchParams({action, pw: PW, ...params}); res = await fetch(API_URL + '?' + q.toString()); }
+    if (!res.ok) throw Object.assign(new Error('Servidor respondeu ' + res.status), {code:'http'});
+    j = await res.json();
+  }
   if (!j.ok) throw Object.assign(new Error(j.error || 'Erro'), {code: j.code || 'server'});
   return j;
 }
