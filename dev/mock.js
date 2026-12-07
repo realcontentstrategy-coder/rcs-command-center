@@ -172,7 +172,7 @@
 
   async function handle(action, p) {
     if (!p.pw) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
-    if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Senha incorreta.' };
+    if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
     switch (action) {
       case 'ping': await wait(150); return { ok: true };
       case 'data': await wait(400); return { ok: true, data: data(), tasks: loadTasks(), ai: aiState };
@@ -215,7 +215,7 @@
   // faixa fixa para ninguém confundir com o painel real
   document.addEventListener('DOMContentLoaded', () => {
     const b = document.createElement('div');
-    b.textContent = 'MODO DE TESTE · dados falsos';
+    b.textContent = 'TEST MODE · fake data';
     b.setAttribute('role', 'status');
     b.style.cssText = 'position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:9999;background:#b45309;color:#fff;font:600 11px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;padding:6px 10px;white-space:nowrap;border-radius:999px;pointer-events:none;opacity:.92';
     document.body.appendChild(b);

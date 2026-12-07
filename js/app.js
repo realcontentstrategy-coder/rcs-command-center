@@ -4,11 +4,11 @@ function buildSourceList(){
   if ($('overlay').hidden) return;
   $('src-list').innerHTML = SOURCES.map(s => {
     const st = STATE[s.key]; const on = draft ? draft[s.key] : enabled[s.key];
-    let txt = 'desligada', cls = '';
-    if (on && st.state === 'loading') txt = 'baixando…';
+    let txt = 'off', cls = '';
+    if (on && st.state === 'loading') txt = 'loading…';
     else if (on && st.state === 'err') { txt = st.error; cls = 'err'; }
-    else if (on && st.state === 'ok') txt = `${st.rows.length} linhas · ${(st.tabs||[]).join(', ')}`;
-    else if (on) txt = 'ativa (salve para carregar)';
+    else if (on && st.state === 'ok') txt = `${st.rows.length} rows · ${(st.tabs||[]).join(', ')}`;
+    else if (on) txt = 'on (save to load)';
     return `<label class="src-row"><input type="checkbox" data-src="${esc(s.key)}" ${on?'checked':''}><span style="font-weight:600">${esc(s.name)}</span><span class="src-state ${cls}">${esc(txt)}</span></label>`;
   }).join('');
 }

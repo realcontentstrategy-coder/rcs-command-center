@@ -3,28 +3,28 @@ const openLists = new Set();
 function timelineCard(s, ctx){
   const c = clientStats(s);
   const fact = (l, v, cls='') => `<span>${l} <b class="${cls}">${v}</b></span>`;
-  const cyc = c.cy ? `<select class="sel cyc" data-cyc="${esc(s.key)}" aria-label="Ciclo">${c.cy.list.map(x => `<option value="${x.k}" ${x===c.cy.sel?'selected':''}>${x.k}º ciclo${x===c.cy.cur?' (atual)':''}</option>`).join('')}</select> <b>${c.cy.sel.rows.length}/${c.cy.n}</b>${!c.cy.isCur && c.cy.sel.rows.length ? ` <span class="faint">${fmtDate(c.cy.sel.rows[0]._date)}–${fmtDate(c.cy.sel.rows[c.cy.sel.rows.length-1]._date)}</span>` : ''}` : fact('No mês', c.postedMonth);
+  const cyc = c.cy ? `<select class="sel cyc" data-cyc="${esc(s.key)}" aria-label="Cycle">${c.cy.list.map(x => `<option value="${x.k}" ${x===c.cy.sel?'selected':''}>${ord(x.k)} cycle${x===c.cy.cur?' (current)':''}</option>`).join('')}</select> <b>${c.cy.sel.rows.length}/${c.cy.n}</b>${!c.cy.isCur && c.cy.sel.rows.length ? ` <span class="faint">${fmtDate(c.cy.sel.rows[0]._date)}–${fmtDate(c.cy.sel.rows[c.cy.sel.rows.length-1]._date)}</span>` : ''}` : fact('This month', c.postedMonth);
   const lateFirst = c.cm?.first ? Math.round((c.cm.first - addDays(c.cm.d0,28))/DAY) : null;
   const facts = [
     cyc,
-    fact('Atrasados', c.overdue.length, c.overdue.length?'red':''),
-    fact('Backlog', c.backlog.length + (c.scriptsOut.length ? ` + ${c.scriptsOut.length} roteiros` : '')),
-    c.toApprove.length ? fact('Revisão interna', c.toApprove.length) : '',
-    c.withClient.length ? fact('Com o cliente', c.withClient.length) : '',
-    c.cm && !c.cm.monthly ? fact('1º post', lateFirst>0?'+'+lateFirst+'d':'no prazo', lateFirst>0?'orange':'') : '',
-    c.cm ? fact(c.nextPay.i+'º pagamento', c.payDelay>0?'+'+c.payDelay+'d':'em dia', c.payDelay>0?'orange':'') : '',
+    fact('Late', c.overdue.length, c.overdue.length?'red':''),
+    fact('Backlog', c.backlog.length + (c.scriptsOut.length ? ` + ${c.scriptsOut.length} scripts` : '')),
+    c.toApprove.length ? fact('Internal review', c.toApprove.length) : '',
+    c.withClient.length ? fact('With the client', c.withClient.length) : '',
+    c.cm && !c.cm.monthly ? fact('1st post', lateFirst>0?'+'+lateFirst+'d':'on time', lateFirst>0?'orange':'') : '',
+    c.cm ? fact(ord(c.nextPay.i)+' payment', c.payDelay>0?'+'+c.payDelay+'d':'on time', c.payDelay>0?'orange':'') : '',
   ].filter(Boolean).join('');
   const key = esc(s.key), lid = ctx + '-' + s.key;
   let list = '';
   if (openLists.has(lid)) {
     const rows = c.cy && !c.cy.isCur ? c.cy.sel.rows.slice() : c.rows.slice();
-    list = `<div class="tc-list">${rows.length ? fullTable(rows.sort(byDate), false) : '<div class="empty-state">Sem conteúdos</div>'}</div>`;
+    list = `<div class="tc-list">${rows.length ? fullTable(rows.sort(byDate), false) : '<div class="empty-state">No content</div>'}</div>`;
   }
   return `<div class="${ctx==='tl'?'card ':''}tcard">
     <div class="tc-head">${ctx==='tl' ? `<h3>${esc(s.name)}</h3><span class="muted" style="font-size:12px">${esc(s.am)}</span>` : ''}
       <div class="tc-facts">${facts}</div>
-      <div class="tc-tools"><span class="zoom"><button class="btn-sm" data-zoom="-1" data-key="${key}" title="Afastar">−</button><button class="btn-sm" data-zoom="fit" data-key="${key}" title="Ver tudo">Ver tudo</button><button class="btn-sm" data-zoom="1" data-key="${key}" title="Aproximar">+</button></span>
-        <button class="btn-sm" data-list="${esc(lid)}">${openLists.has(lid)?'Fechar lista':'Lista'}</button></div></div>
+      <div class="tc-tools"><span class="zoom"><button class="btn-sm" data-zoom="-1" data-key="${key}" title="Zoom out">−</button><button class="btn-sm" data-zoom="fit" data-key="${key}" title="Fit all">Fit all</button><button class="btn-sm" data-zoom="1" data-key="${key}" title="Zoom in">+</button></span>
+        <button class="btn-sm" data-list="${esc(lid)}">${openLists.has(lid)?'Close list':'List'}</button></div></div>
     <div class="tl" data-tl="${key}" data-ctx="${ctx}"><div class="tl-lab"><svg></svg></div><div class="tl-scroll"><svg class="tl-main"></svg></div><div class="tl-bl"><svg></svg></div></div>${list}</div>`;
 }
 function buildTimelines(){
@@ -72,7 +72,7 @@ function drawTimeline(box){
   let h = '', lab = '';
   const txt = (x,y,t,o={}) => `<text x="${x}" y="${y}" font-size="${o.size||11}" font-weight="${o.w||500}" fill="${o.fill||'currentColor'}" opacity="${o.op??.7}" text-anchor="${o.anchor||'start'}" dominant-baseline="middle">${esc(t)}</text>`;
   // grade: meses (e semanas quando há espaço)
-  const MES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const MES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   if (ppd >= 9) for (let t = addDays(start, (8 - start.getDay()) % 7); t <= end; t = addDays(t, 7)) {
     h += `<line x1="${X(t)}" x2="${X(t)}" y1="18" y2="${H-6}" stroke="currentColor" opacity=".04"/>`;
     h += txt(X(t)+3, 24, String(t.getDate()).padStart(2,'0'), {size:9, op:.4});
@@ -89,21 +89,21 @@ function drawTimeline(box){
   };
   const L = (y, t, short) => { lab += txt(2, y, narrow ? short : t, {w:600, op:.6, size:11}); };
   if (m && m.monthly) {
-    L(yPlan, 'Plano', 'Plano'); m.pay.forEach((p,i) => seg(p.plan, addDays(p.plan, 30), yPlan, GREY, .65, 'mês '+(i+1)));
-    L(yPay, 'Pagamentos', 'Pagto.');
+    L(yPlan, 'Plan', 'Plan'); m.pay.forEach((p,i) => seg(p.plan, addDays(p.plan, 30), yPlan, GREY, .65, 'month '+(i+1)));
+    L(yPay, 'Payments', 'Pay.');
   } else if (m) {
-    L(yPlan, 'Plano', 'Plano');
-    seg(m.d0, addDays(m.d0,28), yPlan, GREY, .3, 'preparação');
-    [1,2,3].forEach(i => seg(addDays(m.d0, i===1 ? 28 : 30*i), addDays(m.d0, 30*(i+1)), yPlan, GREY, .65, 'ciclo '+i));
-    L(yReal, 'Real', 'Real');
+    L(yPlan, 'Plan', 'Plan');
+    seg(m.d0, addDays(m.d0,28), yPlan, GREY, .3, 'prep');
+    [1,2,3].forEach(i => seg(addDays(m.d0, i===1 ? 28 : 30*i), addDays(m.d0, 30*(i+1)), yPlan, GREY, .65, 'cycle '+i));
+    L(yReal, 'Actual', 'Actual');
     const p2 = m.pay[1].proj;
-    [[m.d0, m.first || TODAY, 'preparação', .3], [m.first || TODAY, p2, 'ciclo 1'], [p2, addDays(p2,30), 'ciclo 2'], [addDays(p2,30), addDays(p2,60), 'ciclo 3']]
+    [[m.d0, m.first || TODAY, 'prep', .3], [m.first || TODAY, p2, 'cycle 1'], [p2, addDays(p2,30), 'cycle 2'], [addDays(p2,30), addDays(p2,60), 'cycle 3']]
       .forEach(([a,b,l,op]) => seg(a, b, yReal, DARK, op ?? (a < TODAY ? .85 : .3), l));
-    L(yPay, 'Pagamentos', 'Pagto.');
+    L(yPay, 'Payments', 'Pay.');
   }
-  L(yPosts, 'Conteúdos', 'Posts');
+  L(yPosts, 'Content', 'Posts');
   h += `<line x1="${X(TODAY)}" x2="${X(TODAY)}" y1="16" y2="${H-4}" stroke="var(--accent)" stroke-width="1.5" opacity=".7"/>`;
-  h += txt(X(TODAY)+4, 25, 'hoje', {w:700, size:10, op:.9, fill:'var(--accent)'});
+  h += txt(X(TODAY)+4, 25, 'today', {w:700, size:10, op:.9, fill:'var(--accent)'});
   const items = []; let hits = '', bl = '';
   const dot = (r, x, y, dashed, into) => {
     const st = STAGE[r._ns] || STAGE.none, late = isLate(r);
@@ -166,7 +166,7 @@ function zoomTimeline(key, dir){
 function showPop(box, html, ev){
   closePop();
   const r = box.getBoundingClientRect();
-  const pop = document.createElement('div'); pop.className = 'pop'; pop.innerHTML = `<button class="x" aria-label="Fechar">×</button>` + html;
+  const pop = document.createElement('div'); pop.className = 'pop'; pop.innerHTML = `<button class="x" aria-label="Close">×</button>` + html;
   box.appendChild(pop);
   const pw = pop.offsetWidth;
   let x = ev.clientX - r.left + 14, y = ev.clientY - r.top + 14;
@@ -192,46 +192,46 @@ function onTimelineClick(e){
     if (it.sc) {
       const sc = it.sc, sd = srcOf(d.key)?.scripts;
       showPop(box, `<h4>${esc(sc.mark ? sc.mark + ' ' : '')}Script ${sc.n}: ${esc(sc.title)}</h4>
-        <div class="muted">Roteiro escrito, ainda sem linha na planilha.</div>
-        <div class="rowl">Documento: ${linkCell(sc.doc.url, esc(sc.doc.name))}</div>
-        <div class="faint">Fonte: pasta ${sd?.folder ? linkCell(sd.folder.url, esc(sd.folder.name)) : '—'}${sc.mark ? ' · marcas como estão no documento' : ''}</div>`, e);
+        <div class="muted">Written script, no row in the sheet yet.</div>
+        <div class="rowl">Document: ${linkCell(sc.doc.url, esc(sc.doc.name))}</div>
+        <div class="faint">Source: folder ${sd?.folder ? linkCell(sd.folder.url, esc(sd.folder.name)) : '—'}${sc.mark ? ' · marks as written in the document' : ''}</div>`, e);
       markSelected(box, it); return true;
     }
     const r = it.r;
     showPop(box, `<h4>${titleCell(r)}</h4>
       <div class="rowl">${statusBadge(r)} ${urgencyBadge(r)}</div>
-      <div class="muted">${r._date ? 'Postagem '+fmtDate(r._date) : 'Sem data de postagem'}${r._deliv ? ' · prazo de entrega '+fmtDate(r._deliv) : ''}${r._delivered ? ' · entregue '+fmtDate(r._delivered) : ''}</div>
+      <div class="muted">${r._date ? 'Posting '+fmtDate(r._date) : 'No posting date'}${r._deliv ? ' · delivery due '+fmtDate(r._deliv) : ''}${r._delivered ? ' · delivered '+fmtDate(r._delivered) : ''}</div>
       ${rowIssues(r).map(x => `<div class="orange">⚠ ${esc(x.t)}</div>`).join('')}
-      <div class="muted">Editor: ${r.editor ? esc(r.editor) : '—'} · bruto: ${hasRaw(r) ? 'sim' : '<b class="red">falta</b>'}</div>
-      <div class="rowl"><a href="${esc(rowUrl(r))}" target="_blank" rel="noopener">Abrir na planilha</a>${safeUrl(r.editedLink)?` · ${linkCell(r.editedLink,'Editado')}`:''}${safeUrl(r.igLink)?` · ${linkCell(r.igLink,'Instagram')}`:''}</div>`, e);
+      <div class="muted">Editor: ${r.editor ? esc(r.editor) : '—'} · raw: ${hasRaw(r) ? 'yes' : '<b class="red">missing</b>'}</div>
+      <div class="rowl"><a href="${esc(rowUrl(r))}" target="_blank" rel="noopener">Open in the sheet</a>${safeUrl(r.editedLink)?` · ${linkCell(r.editedLink,'Edited')}`:''}${safeUrl(r.igLink)?` · ${linkCell(r.igLink,'Instagram')}`:''}</div>`, e);
     markSelected(box, it);
   } else if (hit.dataset.bl) {
     const sd = srcOf(d.key)?.scripts, c = clientStats(srcOf(d.key));
-    const docsHtml = !sd ? 'Leitura do Drive ainda não disponível.'
-      : sd.error ? `Não deu para ler a pasta de roteiros: ${esc(sd.error)}`
-      : !sd.folder ? 'Nenhuma pasta "Script Docs" ao lado da planilha deste cliente.'
-      : `Pasta ${linkCell(sd.folder.url, esc(sd.folder.name))}:<ul>${sd.docs.map(doc => `<li>${linkCell(doc.url, esc(doc.name))} <span class="faint">${doc.error ? esc(doc.error) : (doc.scripts.length + ' roteiro(s); ' + c.scriptsOut.filter(x => x.doc.id === doc.id).length + ' fora da planilha')}</span></li>`).join('') || '<li class="faint">pasta vazia</li>'}</ul>`;
+    const docsHtml = !sd ? 'Drive reading not available yet.'
+      : sd.error ? `Couldn't read the scripts folder: ${esc(sd.error)}`
+      : !sd.folder ? 'No "Script Docs" folder next to this client\'s sheet.'
+      : `Folder ${linkCell(sd.folder.url, esc(sd.folder.name))}:<ul>${sd.docs.map(doc => `<li>${linkCell(doc.url, esc(doc.name))} <span class="faint">${doc.error ? esc(doc.error) : (doc.scripts.length + ' script(s); ' + c.scriptsOut.filter(x => x.doc.id === doc.id).length + ' not in the sheet')}</span></li>`).join('') || '<li class="faint">empty folder</li>'}</ul>`;
     showPop(box, `<h4>Backlog · ${c.backlog.length + c.scriptsOut.length}</h4>
-      <div class="muted">${c.backlog.length} conteúdo(s) da planilha sem data de postagem.</div>
-      <div class="muted" style="margin-top:6px">${c.scriptsOut.length} roteiro(s) escritos fora da planilha. Documentos considerados:</div><div>${docsHtml}</div>`, e);
+      <div class="muted">${c.backlog.length} sheet item(s) without a posting date.</div>
+      <div class="muted" style="margin-top:6px">${c.scriptsOut.length} script(s) written outside the sheet. Documents checked:</div><div>${docsHtml}</div>`, e);
   } else if (hit.dataset.p != null) {
     const p = d.pays[+hit.dataset.p]; const late = Math.round((p.proj - p.plan)/DAY);
-    showPop(box, `<h4>${p.i}º pagamento</h4>
-      <div class="muted">${p.paid ? 'Pago em '+fmtDate(p.proj) : `Previsto ${fmtDate(p.plan)} · ${p.proj > p.plan ? 'agora '+fmtDate(p.proj) : 'em aberto'}${late>0?` <b class="orange">+${late} dias</b>`:''}`}</div>`, e);
+    showPop(box, `<h4>${ord(p.i)} payment</h4>
+      <div class="muted">${p.paid ? 'Paid on '+fmtDate(p.proj) : `Planned ${fmtDate(p.plan)} · ${p.proj > p.plan ? 'now '+fmtDate(p.proj) : 'open'}${late>0?` <b class="orange">+${late} days</b>`:''}`}</div>`, e);
   }
   return true;
 }
 
 function fullTable(rows, withClient, badge = urgencyBadge){
-  const head = `<thead><tr><th>Prazo</th>${withClient?'<th>Cliente</th>':''}<th>Postagem</th><th>Conteúdo</th><th>Editor</th><th>Status</th><th>Entrega</th><th>Bruto</th><th>Editado</th><th>IG</th></tr></thead>`;
+  const head = `<thead><tr><th>Deadline</th>${withClient?'<th>Client</th>':''}<th>Posting</th><th>Content</th><th>Editor</th><th>Status</th><th>Delivery</th><th>Raw</th><th>Edited</th><th>IG</th></tr></thead>`;
   const body = rows.map(r => `<tr class="${urgencyClass(urgencyOf(r))}">
     <td>${badge(r)}</td>${withClient?`<td>${clientPill(r)}</td>`:''}
     <td style="white-space:nowrap">${fmtDate(r._date)}</td>
     <td style="min-width:200px;max-width:320px">${titleCell(r)}</td>
     <td>${r.editor ? esc(r.editor) : '<span class="faint">—</span>'}</td>
     <td>${statusBadge(r)} ${issueBadge(r)}</td>
-    <td style="white-space:nowrap">${fmtDate(r._deliv)}${r._delivered ? `<div class="faint">entregue ${fmtDate(r._delivered)}</div>` : ''}</td>
-    <td>${hasRaw(r) ? (safeUrl(r.rawLink) ? linkCell(r.rawLink,'Sim') : 'Sim') : '<span class="faint">—</span>'}</td>
+    <td style="white-space:nowrap">${fmtDate(r._deliv)}${r._delivered ? `<div class="faint">delivered ${fmtDate(r._delivered)}</div>` : ''}</td>
+    <td>${hasRaw(r) ? (safeUrl(r.rawLink) ? linkCell(r.rawLink,'Yes') : 'Yes') : '<span class="faint">—</span>'}</td>
     <td>${linkCell(r.editedLink)}</td><td>${linkCell(r.igLink)}</td></tr>`).join('');
   return `<div class="tbl-wrap"><table>${head}<tbody>${body}</tbody></table></div>`;
 }

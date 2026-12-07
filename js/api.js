@@ -12,10 +12,10 @@ async function api(action, params = {}, post = false){
     let res;
     if (post) res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({action, pw: PW, ...params})});
     else { const q = new URLSearchParams({action, pw: PW, ...params}); res = await fetch(API_URL + '?' + q.toString()); }
-    if (!res.ok) throw Object.assign(new Error('Servidor respondeu ' + res.status), {code:'http'});
+    if (!res.ok) throw Object.assign(new Error('Server answered ' + res.status), {code:'http'});
     j = await res.json();
   }
-  if (!j.ok) throw Object.assign(new Error(j.error || 'Erro'), {code: j.code || 'server'});
+  if (!j.ok) throw Object.assign(new Error(j.error || 'Error'), {code: j.code || 'server'});
   return j;
 }
 let wantAI = false, loading = false;
@@ -37,7 +37,7 @@ function applyData(d){
   const byKey = Object.fromEntries((d.clients || []).map(c => [c.key, c]));
   SOURCES.forEach(s => {
     const c = byKey[s.key];
-    if (!c) { STATE[s.key] = {state:'err', rows:[], error:'Não está no servidor'}; return; }
+    if (!c) { STATE[s.key] = {state:'err', rows:[], error:'Not on the server'}; return; }
     if (c.error) { STATE[s.key] = {state:'err', rows:[], error:c.error}; return; }
     s.gid = c.gid; s.sheetName = c.sheetName; s.hasDelivered = !!c.hasDelivered; s.usesDelivered = s.hasDelivered && (c.rows || []).some(r => r.delivered); s.scripts = c.scripts || null;
     const rows = c.rows.map(r => ({postingDate:r.date, deliveryDate:r.delivery, deliveredDate:r.delivered, status:r.statusRaw, cat:r.status, title:r.title, category:r.category, editor:r.editor,
@@ -48,7 +48,7 @@ function applyData(d){
 function setTasks(list){
   TASKS = (list || []).map(t => ({...t, created: Number(t.created) || 0}));
   TASKS_READY = true;
-  $('task-status').textContent = `${TASKS.filter(t => t.status !== 'done').length} abertas`;
+  $('task-status').textContent = `${TASKS.filter(t => t.status !== 'done').length} open`;
   renderTasks();
 }
 async function pollTasks(){
@@ -64,8 +64,8 @@ function showLogin(msg){
 async function doLogin(e){
   e.preventDefault();
   PW = $('login-pw').value.trim(); if (!PW) return;
-  $('login-btn').disabled = true; $('login-msg').textContent = 'Verificando…';
+  $('login-btn').disabled = true; $('login-msg').textContent = 'Checking…';
   try { await api('ping'); ls.set('rcs_cc_pw', PW); $('login').hidden = true; loadAll(false); }
-  catch (err) { $('login-msg').textContent = err.code === 'bad_password' ? 'Senha incorreta.' : err.message; }
+  catch (err) { $('login-msg').textContent = err.code === 'bad_password' ? 'Wrong password.' : err.message; }
   $('login-btn').disabled = false;
 }

@@ -21,19 +21,19 @@ const CONTRACTS = { lakehouse:{d0:'2026-09-01', n:12}, miguel:{d0:'2026-09-02', 
 
 // etapas de produção: uma escala única para todos os clientes
 const STAGES = [
-  {k:'idea',      l:'Ideia',          c:'#e5e7eb', s:'#9ca3af', g:'Pré-produção'},
-  {k:'script',    l:'Roteiro',        c:'#fde047', s:'#a16207', g:'Pré-produção'},
-  {k:'torecord',  l:'A gravar',       c:'#fb923c', s:'#c2410c', g:'Pré-produção'},
-  {k:'recorded',  l:'Gravado',        c:'#86efac', s:'#15803d', g:'Produção'},
-  {k:'editing',   l:'Em edição',      c:'#16a34a', s:'#14532d', g:'Produção'},
-  {k:'edited',    l:'Revisão interna',c:'#c4b5fd', s:'#6d28d9', g:'Aprovação'},
-  {k:'client',    l:'Com o cliente',  c:'#8b5cf6', s:'#5b21b6', g:'Aprovação'},
-  {k:'approved',  l:'Aprovado',       c:'#2563eb', s:'#1e3a8a', g:'Aprovação'},
-  {k:'scheduled', l:'Agendado',       c:'#22d3ee', s:'#0e7490', g:'Publicação'},
-  {k:'posted',    l:'Postado',        c:'#111827', s:'#111827', g:'Publicação'},
+  {k:'idea',      l:'Idea',           c:'#e5e7eb', s:'#9ca3af', g:'Pre-production'},
+  {k:'script',    l:'Script',         c:'#fde047', s:'#a16207', g:'Pre-production'},
+  {k:'torecord',  l:'To record',      c:'#fb923c', s:'#c2410c', g:'Pre-production'},
+  {k:'recorded',  l:'Recorded',       c:'#86efac', s:'#15803d', g:'Production'},
+  {k:'editing',   l:'Editing',        c:'#16a34a', s:'#14532d', g:'Production'},
+  {k:'edited',    l:'Internal review',c:'#c4b5fd', s:'#6d28d9', g:'Approval'},
+  {k:'client',    l:'With the client',c:'#8b5cf6', s:'#5b21b6', g:'Approval'},
+  {k:'approved',  l:'Approved',       c:'#2563eb', s:'#1e3a8a', g:'Approval'},
+  {k:'scheduled', l:'Scheduled',      c:'#22d3ee', s:'#0e7490', g:'Publishing'},
+  {k:'posted',    l:'Posted',         c:'#111827', s:'#111827', g:'Publishing'},
 ];
 const STAGE = Object.fromEntries(STAGES.map((x,i) => [x.k, {...x, i}]));
-STAGE.none = {k:'none', l:'Planejado', c:'none', s:'#8c959f', i:-1};
+STAGE.none = {k:'none', l:'Planned', c:'none', s:'#8c959f', i:-1};
 
 const TODAY = new Date(); TODAY.setHours(0,0,0,0);
 const ls = {
@@ -63,7 +63,8 @@ function parseDate(val){
   if (/^\d{5}(\.\d+)?$/.test(s)) { const d=new Date(Math.round((parseFloat(s)-25569)*DAY)); return new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()); }
   return null;
 }
-const fmtDate = d => d ? d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) : '—';
+const fmtDate = d => d ? d.toLocaleDateString('en-US',{month:'short',day:'numeric'}) : '—';
+const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({1:'st',2:'nd',3:'rd'}[n % 10] || 'th'));
 const daysFromToday = d => d ? Math.round((d - TODAY) / DAY) : null;
 const addDays = (d,n) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n);
 const dkey = d => Math.round(d.getTime()/DAY);
@@ -98,28 +99,40 @@ function urgencyBadge(r){
   if (isDone(r)) return '';
   if (!r._date) return `<span class="badge b-gray">Backlog</span>`;
   const diff = daysFromToday(r._date);
-  if (diff < 0) return `<span class="badge b-red">${Math.abs(diff)}d atraso</span>`;
-  if (diff === 0) return `<span class="badge b-orange">Hoje</span>`;
-  if (diff === 1) return `<span class="badge b-orange">Amanhã</span>`;
+  if (diff < 0) return `<span class="badge b-red">${Math.abs(diff)}d late</span>`;
+  if (diff === 0) return `<span class="badge b-orange">Today</span>`;
+  if (diff === 1) return `<span class="badge b-orange">Tomorrow</span>`;
   return `<span class="badge ${diff<=2?'b-orange':diff<=5?'b-yellow':'b-gray'}">${diff}d</span>`;
 }
 function stageDot(ns, dashed){
   const st = STAGE[ns] || STAGE.none;
   return `<span class="dot" style="background:${dashed||st.c==='none'?'transparent':st.c};border-color:${st.s};${dashed?'border-style:dashed':''}"></span>`;
 }
-const statusBadge = r => `<span class="badge b-gray" title="${esc(r.status)}">${stageDot(r._ns, !r._date && !isDone(r))}${esc(r.status || STAGE[r._ns]?.l || '—')}</span>`;
+// Sheet status in the dashboard's English list (same rules as statusEn on the server). Editor-named statuses fall into the generic one.
+const STATUS_EN = ['Idea','Need to create script','Script - for approval','To record','Recorded','To edit','Edited','Approved - RCS','Change','Approved','Scheduled','Posted','Posted Trials','Not posted','Canceled','Not approved - Re make'];
+const STATUS_RULES = [[/^nao aprovado/,'Not approved - Re make'],[/^nao postado/,'Not posted'],[/^postado trials/,'Posted Trials'],[/^postado/,'Posted'],[/^agendado/,'Scheduled'],
+  [/^cancelado/,'Canceled'],[/alteracao/,'Change'],[/^aprovado - rcs/,'Approved - RCS'],[/^aprovado - a gravar/,'To record'],[/editado e aprovado/,'Approved'],[/^aprovado$/,'Approved'],
+  [/roteiro - a aprovar|script\/post pronto/,'Script - for approval'],[/^precisa criar|^blog criado/,'Need to create script'],[/^ideia/,'Idea'],[/editou|editado/,'Edited'],[/editar|em edicao/,'To edit'],[/gravado/,'Recorded'],
+  [/^ajuste/,'Change'],[/^a gravar/,'To record'],[/enviado ao cliente/,'Approved - RCS'],[/aprovado pelo cliente/,'Approved']];
+function statusEn(raw){
+  const s = norm(raw); if (!s) return '';
+  const same = STATUS_EN.find(x => x.toLowerCase() === s); if (same) return same;
+  const hit = STATUS_RULES.find(([re]) => re.test(s)); return hit ? hit[1] : String(raw).trim();
+}
+const statusBadge = r => { const en = statusEn(r.status); return `<span class="badge b-gray" title="${esc(r.status && r.status !== en ? 'In the sheet: ' + r.status : r.status)}">${stageDot(r._ns, !r._date && !isDone(r))}${esc(en || STAGE[r._ns]?.l || '—')}</span>`; };
 const byDate = (a,b) => (a._date||new Date(2099,0,1)) - (b._date||new Date(2099,0,1));
 const srcOf = key => SOURCES.find(s => s.key === key);
-const pill = name => `<span class="c-pill">${esc(name)}</span>`;
+const clientLabel = c => c === 'Geral' ? 'General' : c;   // stored value stays 'Geral'
+const pill = name => `<span class="c-pill">${esc(clientLabel(name))}</span>`;
 const clientPill = r => pill(r._client);
-const titleOf = r => String(r.title || r.category || (r.script ? String(r.script).slice(0,70)+'…' : '(sem título)'));
+const titleOf = r => String(r.title || r.category || (r.script ? String(r.script).slice(0,70)+'…' : '(untitled)'));
 function rowUrl(r){
   const s = srcOf(r._key); if (!s) return '';
   const gid = s.gid;
   return `https://docs.google.com/spreadsheets/d/${s.id}/edit` + (gid != null ? `#gid=${gid}&range=A${r._row}` : '');
 }
-const titleCell = r => `<a class="row-link" href="${esc(rowUrl(r))}" target="_blank" rel="noopener" title="Abrir na planilha">${esc(titleOf(r))}</a>`;
-const linkCell = (u, label='Abrir') => { const s=safeUrl(u); return s ? `<a href="${esc(s)}" target="_blank" rel="noopener">${label}</a>` : '<span class="faint">—</span>'; };
+const titleCell = r => `<a class="row-link" href="${esc(rowUrl(r))}" target="_blank" rel="noopener" title="Open in the sheet">${esc(titleOf(r))}</a>`;
+const linkCell = (u, label='Open') => { const s=safeUrl(u); return s ? `<a href="${esc(s)}" target="_blank" rel="noopener">${label}</a>` : '<span class="faint">—</span>'; };
 // ── Pendências por etapa e conferência da planilha ─────────
 // Editor só responde pelo que está em Gravado/Em edição. Depois disso o vídeo já foi entregue.
 const EDIT_STAGES = ['recorded','editing'];
@@ -134,20 +147,20 @@ function rowIssues(r){
   // só onde a equipe já usa a coluna, e só no que é recente (não cobra histórico antigo)
   const recent = r._ns !== 'posted' || (r._date && daysFromToday(r._date) >= -30);
   if (srcOf(r._key)?.usesDelivered && recent && hasEditor(r) && AFTER_EDIT.includes(r._ns) && !r._delivered)
-    out.push({k:'delivered', who: String(r.editor).trim(), t:`Preencher "data em que foi entregue" (${String(r.editor).trim()})`});
-  if (r._ns === 'posted' && r._date && r._date > TODAY) out.push({k:'posted-future', t:'Marcado como postado, mas a data de postagem é futura'});
+    out.push({k:'delivered', who: String(r.editor).trim(), t:`Fill in "Date it was delivered" (${String(r.editor).trim()})`});
+  if (r._ns === 'posted' && r._date && r._date > TODAY) out.push({k:'posted-future', t:'Marked as posted, but the posting date is in the future'});
   return out;
 }
 // prazo do editor: data de entrega (ou postagem, se não houver)
 function editorBadge(r){
-  const d = editorDue(r); if (!d) return `<span class="badge b-gray">Sem prazo</span>`;
+  const d = editorDue(r); if (!d) return `<span class="badge b-gray">No deadline</span>`;
   const diff = daysFromToday(d);
-  if (diff < 0) return `<span class="badge b-red">${Math.abs(diff)}d atraso</span>`;
-  if (diff === 0) return `<span class="badge b-orange">Hoje</span>`;
+  if (diff < 0) return `<span class="badge b-red">${Math.abs(diff)}d late</span>`;
+  if (diff === 0) return `<span class="badge b-orange">Today</span>`;
   return `<span class="badge ${diff<=2?'b-orange':diff<=5?'b-yellow':'b-gray'}">${diff}d</span>`;
 }
-const fillBadge = () => `<span class="badge b-yellow">Preencher data</span>`;
-const issueBadge = r => { const i = rowIssues(r); return i.length ? `<span class="badge b-yellow tip" tabindex="0" data-tip="${esc(i.map(x => x.t).join(' · '))}">Conferir planilha</span>` : ''; };
+const fillBadge = () => `<span class="badge b-yellow">Fill in date</span>`;
+const issueBadge = r => { const i = rowIssues(r); return i.length ? `<span class="badge b-yellow tip" tabindex="0" data-tip="${esc(i.map(x => x.t).join(' · '))}">Check the sheet</span>` : ''; };
 // Roteiros escritos nos documentos da pasta "Script Docs" que ainda não aparecem na planilha
 const DOC_FILL = '#fef3c7', DOC_STROKE = '#a16207';
 const STOPW = new Set('the and for you your with that this what how why are from into have has not was were will can our out about when who does more most than then they them their its e o a os as de da do das dos em um uma para por com que como mais seu sua seus suas nao sim'.split(' '));

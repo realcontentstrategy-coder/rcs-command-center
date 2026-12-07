@@ -14,17 +14,17 @@ function byPriority(a, b){
 const clientNames = () => [...SOURCES.filter(s => !s.off || enabled[s.key]).map(s => s.name), ...OTHER_CLIENTS];
 function fillTaskSelects(){
   const owners = TEAM.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
-  const clients = clientNames().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  const clients = clientNames().map(c => `<option value="${esc(c)}">${esc(clientLabel(c))}</option>`).join('');
   const keep = (id, html, first='') => { const el = $(id), v = el.value; el.innerHTML = first + html; if (v) el.value = v; };
   keep('t-owner', owners); keep('t-client', clients);
-  keep('t-fowner', owners, '<option value="">Todas as pessoas</option>'); keep('t-fclient', clients, '<option value="">Todos os clientes</option>');
+  keep('t-fowner', owners, '<option value="">All people</option>'); keep('t-fclient', clients, '<option value="">All clients</option>');
 }
 function dueBadge(t){
   if (!t.due) return '';
   const d = parseDate(t.due); const diff = daysFromToday(d);
-  if (t.status === 'done') return `<span class="faint">prazo ${fmtDate(d)}</span>`;
+  if (t.status === 'done') return `<span class="faint">due ${fmtDate(d)}</span>`;
   const cls = diff < 0 ? 'b-red' : diff <= 1 ? 'b-orange' : diff <= 3 ? 'b-yellow' : 'b-gray';
-  return `<span class="badge ${cls}">${diff < 0 ? Math.abs(diff)+'d atrasada' : diff === 0 ? 'hoje' : diff === 1 ? 'amanhã' : 'até '+fmtDate(d)}</span>`;
+  return `<span class="badge ${cls}">${diff < 0 ? Math.abs(diff)+'d late' : diff === 0 ? 'today' : diff === 1 ? 'tomorrow' : 'by '+fmtDate(d)}</span>`;
 }
 function taskCard(t, showClient, showOwner){
   const color = srcOf(SOURCES.find(s => s.name === t.client)?.key)?.color || '#57606a';
@@ -32,8 +32,8 @@ function taskCard(t, showClient, showOwner){
     <input type="checkbox" data-act="toggle" ${t.status==='done'?'checked':''} aria-label="Concluir">
     <div><div class="t-text" data-act="open">${esc(t.text)}</div>${t.desc ? `<div class="t-desc" data-act="open">${esc(t.desc.split('\n')[0])}</div>` : ''}
       <div class="t-meta">${showClient && t.client ? pill(t.client, color) : ''}${showOwner && t.owner ? `<b>${esc(t.owner)}</b>` : ''}${dueBadge(t)}
-        ${t.status==='doing' ? '<span class="t-doing">EM ANDAMENTO</span>' : ''}
-        <span class="t-act">${t.status!=='done' ? `<button data-act="doing">${t.status==='doing'?'pausar':'iniciar'}</button>` : ''}<button data-act="open">abrir</button><button data-act="del" class="danger">apagar</button></span></div></div></div>`;
+        ${t.status==='doing' ? '<span class="t-doing">IN PROGRESS</span>' : ''}
+        <span class="t-act">${t.status!=='done' ? `<button data-act="doing">${t.status==='doing'?'pause':'start'}</button>` : ''}<button data-act="open">open</button><button data-act="del" class="danger">delete</button></span></div></div></div>`;
 }
 function renderTasks(){
   const fc = $('t-fclient').value, fo = $('t-fowner').value, showDone = $('t-showdone').checked;
@@ -42,8 +42,8 @@ function renderTasks(){
   const imp = list.filter(t => t.kind === 'melhoria'); list = list.filter(t => t.kind !== 'melhoria');
   const impOpen = imp.filter(t => t.status !== 'done').length;
   $('improve').hidden = !imp.length;
-  $('improve').innerHTML = imp.length ? `<h3>Melhorias de gestão/tec <span class="count">${impOpen}</span></h3>
-    <p class="faint eq-sub">Pontos de processo para decidir com o time antes de mudar planilha ou painel.</p>
+  $('improve').innerHTML = imp.length ? `<h3>Process/tech improvements <span class="count">${impOpen}</span></h3>
+    <p class="faint eq-sub">Process points to decide with the team before changing the sheets or the dashboard.</p>
     <div class="improve-list" data-g="__melhoria">${imp.sort(byPriority).map(t => taskCard(t, true, true)).join('')}</div>` : '';
   list.sort(byPriority);
   const groups = tGroup === 'owner' ? TEAM.concat([...new Set(list.map(t => t.owner).filter(o => o && !TEAM.includes(o)))]) : clientNames().filter(c => list.some(t => t.client === c));
@@ -52,11 +52,11 @@ function renderTasks(){
     if (tGroup === 'owner' && fo && g !== fo) return '';
     const open = items.filter(t => t.status !== 'done').length;
     const late = items.filter(t => t.status !== 'done' && t.due && daysFromToday(parseDate(t.due)) < 0).length;
-    return `<div class="col" data-g="${esc(g)}"><h3>${esc(g)} <span class="count">${open}</span>${late?`<span class="badge b-red">${late} atrasada${late>1?'s':''}</span>`:''}</h3>
-      ${items.map(t => taskCard(t, tGroup === 'owner', tGroup === 'client')).join('') || '<div class="faint" style="font-size:12px;padding:4px">Nada aberto</div>'}</div>`;
+    return `<div class="col" data-g="${esc(g)}"><h3>${esc(clientLabel(g))} <span class="count">${open}</span>${late?`<span class="badge b-red">${late} late</span>`:''}</h3>
+      ${items.map(t => taskCard(t, tGroup === 'owner', tGroup === 'client')).join('') || '<div class="faint" style="font-size:12px;padding:4px">Nothing open</div>'}</div>`;
   }).join('');
-  if (TASKS_READY) $('task-status').textContent = `${TASKS.filter(t => t.status !== 'done').length} abertas`;
-  $('board').innerHTML = html || `<div class="empty-state">${TASKS_READY ? 'Nenhuma atividade com esses filtros' : 'Carregando atividades…'}</div>`;
+  if (TASKS_READY) $('task-status').textContent = `${TASKS.filter(t => t.status !== 'done').length} open`;
+  $('board').innerHTML = html || `<div class="empty-state">${TASKS_READY ? 'No tasks with these filters' : 'Loading tasks…'}</div>`;
 }
 async function saveTask(e){
   e.preventDefault(); if (!PW) return;
@@ -66,7 +66,7 @@ async function saveTask(e){
   try {
     const j = await api('task_add', {task: {...body, status:'todo', meeting: ymd(TODAY)}}, true); TASKS.push({...j.task, created:Number(j.task.created)});
     renderTasks(); buildOverview(); $('t-text').value = ''; $('t-due').value = '';
-  } catch (err) { $('task-status').textContent = 'Não foi possível salvar (' + (err.code||'erro') + ').'; }
+  } catch (err) { $('task-status').textContent = "Couldn't save (" + (err.code||'error') + ').'; }
   $('t-save').disabled = false;
 }
 
@@ -76,13 +76,13 @@ function openTask(id){
   const t = TASKS.find(x => x.id === id); if (!t) return; openId = id;
   const owners = TEAM.concat(t.owner && !TEAM.includes(t.owner) ? [t.owner] : []);
   const clients = clientNames().concat(t.client && !clientNames().includes(t.client) ? [t.client] : []);
-  const opt = (list, v) => list.map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('');
+  const opt = (list, v) => list.map(o => `<option value="${esc(o)}" ${o === v ? 'selected' : ''}>${esc(clientLabel(o))}</option>`).join('');
   $('tm-text').value = t.text || ''; $('tm-desc').value = t.desc || '';
   $('tm-kind').value = t.kind || ''; $('tm-status').value = t.status || 'todo'; $('tm-due').value = t.due || '';
   $('tm-owner').innerHTML = opt(owners, t.owner); $('tm-client').innerHTML = opt(clients, t.client);
-  const when = ms => ms ? new Date(Number(ms)).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : '—';
-  $('tm-meta').textContent = `Criada em ${when(t.created)} · atualizada em ${when(t.updated)}${t.done_at ? ' · concluída em ' + when(t.done_at) : ''}`;
-  $('tm-del').textContent = 'Apagar'; $('tm-msg').textContent = '';
+  const when = ms => ms ? new Date(Number(ms)).toLocaleString('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '—';
+  $('tm-meta').textContent = `Created ${when(t.created)} · updated ${when(t.updated)}${t.done_at ? ' · done ' + when(t.done_at) : ''}`;
+  $('tm-del').textContent = 'Delete'; $('tm-msg').textContent = '';
   $('task-modal').hidden = false; setTimeout(() => $('tm-desc').focus(), 30);
 }
 function closeTask(){ $('task-modal').hidden = true; openId = null; }
@@ -90,17 +90,17 @@ async function saveOpenTask(e){
   e.preventDefault(); const t = TASKS.find(x => x.id === openId); if (!t || !PW) return;
   const patch = {text:$('tm-text').value.trim(), desc:$('tm-desc').value, kind:$('tm-kind').value, status:$('tm-status').value,
     owner:$('tm-owner').value, client:$('tm-client').value, due:$('tm-due').value || ''};
-  if (!patch.text) { $('tm-msg').textContent = 'O título não pode ficar vazio.'; return; }
+  if (!patch.text) { $('tm-msg').textContent = "The title can't be empty."; return; }
   $('tm-save').disabled = true;
   try { const j = await api('task_update', {id: openId, patch}, true); Object.assign(t, j.task, {created:Number(j.task.created)}); renderTasks(); buildOverview(); closeTask(); }
-  catch (err) { $('tm-msg').textContent = 'Não foi possível salvar (' + (err.code||'erro') + ').'; }
+  catch (err) { $('tm-msg').textContent = "Couldn't save (" + (err.code||'error') + ').'; }
   $('tm-save').disabled = false;
 }
 async function deleteOpenTask(){
   const id = openId; if (!id || !PW) return;
-  if ($('tm-del').textContent !== 'Confirmar exclusão') { $('tm-del').textContent = 'Confirmar exclusão'; return; }
+  if ($('tm-del').textContent !== 'Confirm delete') { $('tm-del').textContent = 'Confirm delete'; return; }
   TASKS = TASKS.filter(x => x.id !== id); renderTasks(); buildOverview(); closeTask();
-  try { await api('task_delete', {id}, true); } catch (err) { $('task-status').textContent = 'Não foi possível apagar (' + (err.code||'erro') + ').'; }
+  try { await api('task_delete', {id}, true); } catch (err) { $('task-status').textContent = "Couldn't delete (" + (err.code||'error') + ').'; }
 }
 async function moveOpenToTop(){
   const t = TASKS.find(x => x.id === openId); if (!t) return;
@@ -118,7 +118,7 @@ async function saveOrder(ids, movedId, patch){
   try { await api('task_reorder', {ids, moved: movedId, patch}, true); }
   catch (err) {
     prev.forEach(p => Object.assign(TASKS.find(x => x.id === p.id) || {}, p)); renderTasks();
-    $('task-status').textContent = 'Não foi possível salvar a ordem (' + (err.code||'erro') + ').';
+    $('task-status').textContent = "Couldn't save the order (" + (err.code||'error') + ').';
   }
 }
 let dragId = null;
@@ -165,10 +165,10 @@ const onTaskClick = async e => {
     else if (b.dataset.act === 'doing') await upd({status: t.status === 'doing' ? 'todo' : 'doing'});
     else if (b.dataset.act === 'open') openTask(id);
     else if (b.dataset.act === 'del') {
-      if (!pendingDel.has(id)) { pendingDel.add(id); b.textContent = 'confirmar?'; setTimeout(() => { pendingDel.delete(id); if (b.isConnected) b.textContent = 'apagar'; }, 3000); return; }
+      if (!pendingDel.has(id)) { pendingDel.add(id); b.textContent = 'confirm?'; setTimeout(() => { pendingDel.delete(id); if (b.isConnected) b.textContent = 'delete'; }, 3000); return; }
       pendingDel.delete(id); TASKS = TASKS.filter(x => x.id !== id); renderTasks(); buildOverview(); await api('task_delete', {id}, true);
     }
-  } catch (err) { $('task-status').textContent = 'Não foi possível salvar (' + (err.code||'erro') + ').'; }
+  } catch (err) { $('task-status').textContent = "Couldn't save (" + (err.code||'error') + ').'; }
 };
 $('board').addEventListener('click', onTaskClick);
 $('improve').addEventListener('click', onTaskClick);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -8,7 +8,7 @@
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/painel.css?v=16">
+<link rel="stylesheet" href="css/painel.css?v=17">
 </head>
 <body>
 
@@ -17,17 +17,17 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
     <div class="brand">RCS <span>Command</span></div>
     <div class="sync-status"><div class="sync-dot spin" id="sync-dot"></div><span id="sync-text">Conectando…</span></div>
     <div class="nav-tabs" id="nav-tabs">
-      <button class="nav-tab active" data-view="overview">Visão geral</button>
-      <button class="nav-tab" data-view="timeline">Linha do tempo</button>
+      <button class="nav-tab active" data-view="overview">Overview</button>
+      <button class="nav-tab" data-view="timeline">Timeline</button>
       <button class="nav-tab" data-view="calendar">Calendar</button>
-      <button class="nav-tab" data-view="tasks">Atividades</button>
-      <button class="nav-tab" data-view="queue">Fila</button>
-      <button class="nav-tab" data-view="editors">Editores</button>
+      <button class="nav-tab" data-view="tasks">Tasks</button>
+      <button class="nav-tab" data-view="queue">Queue</button>
+      <button class="nav-tab" data-view="editors">Editors</button>
     </div>
     <div class="cmdbar-actions">
-      <button class="btn-sm" id="btn-sources">Fontes</button>
-      <button class="btn-sm" id="btn-logout" title="Sair">Sair</button>
-      <button class="btn-sm btn-primary" id="btn-refresh" title="Baixa as planilhas e gera nova análise da IA">↻ Atualizar</button>
+      <button class="btn-sm" id="btn-sources">Sources</button>
+      <button class="btn-sm" id="btn-logout" title="Sign out">Sign out</button>
+      <button class="btn-sm btn-primary" id="btn-refresh" title="Reloads the sheets and runs a new AI analysis">↻ Refresh</button>
     </div>
   </div>
 </div>
@@ -60,20 +60,20 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 
   <div class="view" id="view-tasks">
-    <div class="section-head"><h2>Atividades</h2><span class="muted" style="font-size:11px" id="task-status">Carregando…</span></div>
+    <div class="section-head"><h2>Tasks</h2><span class="muted" style="font-size:11px" id="task-status">Loading…</span></div>
     <form class="task-form" id="task-form" autocomplete="off">
-      <input class="inp" id="t-text" placeholder="Nova atividade" required maxlength="600">
-      <select class="inp" id="t-kind" aria-label="Tipo"><option value="">Atividade</option><option value="melhoria">Melhoria gestão/tec</option></select>
+      <input class="inp" id="t-text" placeholder="New task" required maxlength="600">
+      <select class="inp" id="t-kind" aria-label="Type"><option value="">Task</option><option value="melhoria">Process/tech improvement</option></select>
       <select class="inp" id="t-owner"></select>
       <select class="inp" id="t-client"></select>
-      <input class="inp" id="t-due" type="date" title="Prazo">
-      <button class="btn-sm btn-primary" id="t-save" type="submit">Adicionar</button>
+      <input class="inp" id="t-due" type="date" title="Due date">
+      <button class="btn-sm btn-primary" id="t-save" type="submit">Add</button>
     </form>
     <div class="task-tools">
-      <div class="seg" id="t-group"><button data-g="owner" class="on">Por pessoa</button><button data-g="client">Por cliente</button></div>
-      <select class="filter-select" id="t-fclient"><option value="">Todos os clientes</option></select>
-      <select class="filter-select" id="t-fowner"><option value="">Todas as pessoas</option></select>
-      <label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="t-showdone"> Concluídas</label>
+      <div class="seg" id="t-group"><button data-g="owner" class="on">By person</button><button data-g="client">By client</button></div>
+      <select class="filter-select" id="t-fclient"><option value="">All clients</option></select>
+      <select class="filter-select" id="t-fowner"><option value="">All people</option></select>
+      <label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="t-showdone"> Done</label>
     </div>
     <section class="improve" id="improve" hidden></section>
     <div class="board" id="board"></div>
@@ -81,14 +81,14 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
 
   <div class="view" id="view-queue">
     <div class="queue-filters">
-      <select class="filter-select" id="f-client"><option value="">Todos os clientes</option></select>
-      <select class="filter-select" id="f-editor"><option value="">Todos os editores</option></select>
+      <select class="filter-select" id="f-client"><option value="">All clients</option></select>
+      <select class="filter-select" id="f-editor"><option value="">All editors</option></select>
       <select class="filter-select" id="f-status">
-        <option value="">Todos os prazos</option><option value="overdue">Atrasado</option><option value="crit">Até 2 dias</option>
-        <option value="soon">3 a 5 dias</option><option value="ok">Mais de 5 dias</option>
-        <option value="blocked">Sem bruto</option><option value="no-editor">Sem editor</option><option value="backlog">Sem data (backlog)</option><option value="issues">Conferir planilha</option>
+        <option value="">All deadlines</option><option value="overdue">Overdue</option><option value="crit">Within 2 days</option>
+        <option value="soon">3 to 5 days</option><option value="ok">More than 5 days</option>
+        <option value="blocked">No raw footage</option><option value="no-editor">No editor</option><option value="backlog">No date (backlog)</option><option value="issues">Check the sheet</option>
       </select>
-      <input type="search" class="filter-search" id="f-search" placeholder="Buscar…">
+      <input type="search" class="filter-search" id="f-search" placeholder="Search…">
     </div>
     <div id="queue-table"></div>
   </div>
@@ -97,7 +97,7 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
     <div id="editor-grid-section"><div class="editor-grid" id="editor-grid"></div></div>
     <div id="editor-queue-section" hidden>
       <div class="section-head"><h2 id="editor-queue-name"></h2>
-        <button class="btn-sm" id="btn-editor-back" style="margin-left:auto">← Voltar</button></div>
+        <button class="btn-sm" id="btn-editor-back" style="margin-left:auto">← Back</button></div>
       <div id="editor-queue-table"></div>
     </div>
   </div>
@@ -106,9 +106,9 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
 <div class="overlay" id="login" hidden style="background:var(--bg)">
   <form class="modal" id="login-form" style="width:min(360px,100%)" autocomplete="on">
     <h2>RCS Command Center</h2>
-    <div class="field"><label for="login-pw">Senha da equipe</label><input type="password" id="login-pw" autocomplete="current-password" required style="width:100%"></div>
+    <div class="field"><label for="login-pw">Team password</label><input type="password" id="login-pw" autocomplete="current-password" required style="width:100%"></div>
     <div class="muted" id="login-msg" style="font-size:12px;min-height:16px"></div>
-    <div class="modal-actions"><button class="btn-sm btn-primary" id="login-btn" type="submit">Entrar</button></div>
+    <div class="modal-actions"><button class="btn-sm btn-primary" id="login-btn" type="submit">Sign in</button></div>
   </form>
 </div>
 
@@ -121,45 +121,45 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
 </div>
 
 <div class="overlay" id="task-modal" hidden>
-  <form class="modal task-modal" id="tm-form" role="dialog" aria-label="Atividade" autocomplete="off">
-    <input class="inp tm-title" id="tm-text" maxlength="600" aria-label="Título" required>
+  <form class="modal task-modal" id="tm-form" role="dialog" aria-label="Task" autocomplete="off">
+    <input class="inp tm-title" id="tm-text" maxlength="600" aria-label="Title" required>
     <div class="tm-grid">
-      <label>Tipo<select class="inp" id="tm-kind"><option value="">Atividade</option><option value="melhoria">Melhoria gestão/tec</option></select></label>
-      <label>Situação<select class="inp" id="tm-status"><option value="todo">A fazer</option><option value="doing">Em andamento</option><option value="done">Concluída</option></select></label>
-      <label>Pessoa<select class="inp" id="tm-owner"></select></label>
-      <label>Cliente<select class="inp" id="tm-client"></select></label>
-      <label>Prazo<input class="inp" id="tm-due" type="date"></label>
+      <label>Type<select class="inp" id="tm-kind"><option value="">Task</option><option value="melhoria">Process/tech improvement</option></select></label>
+      <label>Status<select class="inp" id="tm-status"><option value="todo">To do</option><option value="doing">In progress</option><option value="done">Done</option></select></label>
+      <label>Person<select class="inp" id="tm-owner"></select></label>
+      <label>Client<select class="inp" id="tm-client"></select></label>
+      <label>Due date<input class="inp" id="tm-due" type="date"></label>
     </div>
-    <label class="tm-desc-l">Descrição<textarea class="inp" id="tm-desc" rows="9" maxlength="5000" placeholder="Contexto, links, próximos passos…"></textarea></label>
+    <label class="tm-desc-l">Description<textarea class="inp" id="tm-desc" rows="9" maxlength="5000" placeholder="Context, links, next steps…"></textarea></label>
     <div class="faint" id="tm-meta" style="font-size:11px"></div>
     <div class="muted" id="tm-msg" style="font-size:12px;min-height:14px"></div>
     <div class="modal-actions">
-      <button class="btn-sm danger-txt" id="tm-del" type="button" style="margin-right:auto">Apagar</button>
-      <button class="btn-sm" id="tm-top" type="button">Mover para o topo</button>
-      <button class="btn-sm" id="tm-cancel" type="button">Fechar</button>
-      <button class="btn-sm btn-primary" id="tm-save" type="submit">Salvar</button>
+      <button class="btn-sm danger-txt" id="tm-del" type="button" style="margin-right:auto">Delete</button>
+      <button class="btn-sm" id="tm-top" type="button">Move to top</button>
+      <button class="btn-sm" id="tm-cancel" type="button">Close</button>
+      <button class="btn-sm btn-primary" id="tm-save" type="submit">Save</button>
     </div>
   </form>
 </div>
 
 <div class="overlay" id="overlay" hidden>
   <div class="modal" role="dialog" aria-labelledby="src-title">
-    <h2 id="src-title">Fontes</h2>
+    <h2 id="src-title">Sources</h2>
     <div class="src-list" id="src-list"></div>
-    <div class="field"><label for="since-input">Mostrar conteúdos a partir de</label><input type="date" id="since-input"></div>
-    <div class="modal-actions"><button class="btn-sm" id="btn-src-cancel">Fechar</button><button class="btn-sm btn-primary" id="btn-src-save">Salvar</button></div>
+    <div class="field"><label for="since-input">Show content from</label><input type="date" id="since-input"></div>
+    <div class="modal-actions"><button class="btn-sm" id="btn-src-cancel">Close</button><button class="btn-sm btn-primary" id="btn-src-save">Save</button></div>
   </div>
 </div>
 
-<script src="js/config.js?v=16"></script>
-<script src="js/api.js?v=16"></script>
-<script src="js/montagem.js?v=16"></script>
-<script src="js/visao-geral.js?v=16"></script>
-<script src="js/linha-do-tempo.js?v=16"></script>
-<script src="js/fila-editores.js?v=16"></script>
-<script src="js/atividades.js?v=16"></script>
-<script src="js/calendar.js?v=16"></script>
-<script src="js/ia.js?v=16"></script>
-<script src="js/app.js?v=16"></script>
+<script src="js/config.js?v=17"></script>
+<script src="js/api.js?v=17"></script>
+<script src="js/montagem.js?v=17"></script>
+<script src="js/visao-geral.js?v=17"></script>
+<script src="js/linha-do-tempo.js?v=17"></script>
+<script src="js/fila-editores.js?v=17"></script>
+<script src="js/atividades.js?v=17"></script>
+<script src="js/calendar.js?v=17"></script>
+<script src="js/ia.js?v=17"></script>
+<script src="js/app.js?v=17"></script>
 </body>
 </html>

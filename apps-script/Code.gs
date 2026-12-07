@@ -55,7 +55,7 @@ function doGet(e) {
 }
 function doPost(e) {
   let body = {};
-  try { body = JSON.parse(e.postData.contents || "{}"); } catch (err) { return json({ ok: false, error: "corpo inválido" }); }
+  try { body = JSON.parse(e.postData.contents || "{}"); } catch (err) { return json({ ok: false, error: "invalid body" }); }
   return json(handle(body.action, body, body.pw));
 }
 function json(obj) {
@@ -67,8 +67,8 @@ function legacyData() {
 }
 function handle(action, p, pw) {
   const expected = PropertiesService.getScriptProperties().getProperty("TEAM_PASSWORD");
-  if (!expected) return { ok: false, code: "no_password", error: "Defina TEAM_PASSWORD nas propriedades do script." };
-  if (String(pw || "") !== expected) return { ok: false, code: "bad_password", error: "Senha incorreta." };
+  if (!expected) return { ok: false, code: "no_password", error: "Set TEAM_PASSWORD in the script properties." };
+  if (String(pw || "") !== expected) return { ok: false, code: "bad_password", error: "Wrong password." };
   try {
     switch (action) {
       case "ping": return { ok: true };
@@ -82,7 +82,7 @@ function handle(action, p, pw) {
       case "task_reorder": return { ok: true, count: reorderTasks(p.ids || [], p.moved || "", p.patch || null) };
       case "tasks_import": return { ok: true, count: importTasks(p.tasks || []) };
       case "ai": return { ok: true, ai: runAnalysis(String(p.prompt || "")) };
-      default: return { ok: false, error: "ação desconhecida" };
+      default: return { ok: false, error: "unknown action" };
     }
   } catch (err) {
     return { ok: false, error: err.message };
@@ -132,12 +132,12 @@ function readClientRowsV3(client) {
   const ss = SpreadsheetApp.openById(client.spreadsheetId);
   const tz = ss.getSpreadsheetTimeZone();
   const sheet = findContentCalendarSheet(ss, client.tabHints);
-  if (!sheet) throw new Error("Aba do calendário não encontrada");
+  if (!sheet) throw new Error("Calendar tab not found");
   const data = sheet.getDataRange().getValues();
   if (data.length < 2) return { sheetName: sheet.getName(), gid: sheet.getSheetId(), rows: [] };
   let h = -1;
   for (let i = 0; i < Math.min(6, data.length); i++) if (data[i].some(c => String(c).toLowerCase().trim() === "status")) { h = i; break; }
-  if (h < 0) throw new Error("Coluna Status não encontrada");
+  if (h < 0) throw new Error("Status column not found");
   const head = data[h].map(c => String(c).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim());
   const find = (re, not) => head.findIndex(x => re.test(x) && !(not && not.test(x)));
   const col = {
@@ -209,7 +209,7 @@ function readScriptDocs(spreadsheetId) {
     if (res.getResponseCode() !== 200) res = UrlFetchApp.fetch("https://docs.google.com/feeds/download/documents/export/Export?id=" + f.getId() + "&exportFormat=txt", opt);
     if (res.getResponseCode() !== 200) {
       let why = ""; try { why = JSON.parse(res.getContentText()).error.message; } catch (e) { why = res.getContentText().replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 120); }
-      doc.error = "Não deu para ler (" + res.getResponseCode() + (why ? ": " + why : "") + ")"; return doc;
+      doc.error = "Couldn't read (" + res.getResponseCode() + (why ? ": " + why : "") + ")"; return doc;
     }
     const seen = {};
     res.getContentText().split(/\r?\n/).forEach(line => {
@@ -278,7 +278,7 @@ function addTask(t) {
     const c = cleanTask(t); const now = String(Date.now());
     const task = { id: "t" + now + Math.floor(Math.random() * 1000), text: c.text || "", owner: c.owner || "", client: c.client || "", due: c.due || "",
       status: c.status || "todo", created: now, meeting: c.meeting || "", done_at: "", updated: now, kind: c.kind || "", desc: c.desc || "", prio: c.prio || "" };
-    if (!task.text) throw new Error("Atividade sem texto");
+    if (!task.text) throw new Error("Task without text");
     const sh = taskSheet(); sh.getRange(sh.getLastRow() + 1, 1, 1, TASK_COLS.length).setNumberFormat("@").setValues([TASK_COLS.map(k => task[k])]);
     return task;
   });
@@ -290,7 +290,7 @@ function findTaskRow(sh, id) {
 }
 function updateTask(id, patch) {
   return withLock(() => {
-    const sh = taskSheet(); const r = findTaskRow(sh, id); if (r < 0) throw new Error("Atividade não encontrada");
+    const sh = taskSheet(); const r = findTaskRow(sh, id); if (r < 0) throw new Error("Task not found");
     const row = sh.getRange(r, 1, 1, TASK_COLS.length).getDisplayValues()[0];
     const cur = Object.fromEntries(TASK_COLS.map((k, i) => [k, row[i]]));
     const c = cleanTask(patch); Object.assign(cur, c);
@@ -487,13 +487,13 @@ function latestAI() {
 }
 function callClaude(model, prompt, maxTokens) {
   const key = PropertiesService.getScriptProperties().getProperty("ANTHROPIC_API_KEY");
-  if (!key) throw new Error("Defina ANTHROPIC_API_KEY nas propriedades do script.");
+  if (!key) throw new Error("Set ANTHROPIC_API_KEY in the script properties.");
   const res = UrlFetchApp.fetch("https://api.anthropic.com/v1/messages", {
     method: "post", contentType: "application/json", muteHttpExceptions: true,
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01" },
     payload: JSON.stringify({ model: model, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }] })
   });
-  if (res.getResponseCode() !== 200) throw new Error("IA respondeu " + res.getResponseCode() + ": " + res.getContentText().slice(0, 200));
+  if (res.getResponseCode() !== 200) throw new Error("AI answered " + res.getResponseCode() + ": " + res.getContentText().slice(0, 200));
   return JSON.parse(res.getContentText()).content.map(c => c.text || "").join("");
 }
 function extractJson(text) {
@@ -501,7 +501,7 @@ function extractJson(text) {
   return JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
 }
 function runAnalysis(prompt) {
-  if (!prompt || prompt.length > 200000) throw new Error("Prompt inválido");
+  if (!prompt || prompt.length > 200000) throw new Error("Invalid prompt");
   const text = callClaude(AI_MODEL_ANALYSIS, prompt + "\n\nIMPORTANTE: responda com JSON válido, sem comentários, sem texto fora do JSON, aspas duplas escapadas dentro dos textos.", 8000);
   let result;
   try { result = extractJson(text); }
@@ -749,7 +749,7 @@ Responda SOMENTE com um JSON no formato:
     payload: JSON.stringify({ model: AI_MODEL, max_tokens: 4000, messages: [{ role: "user", content: prompt }] }),
     muteHttpExceptions: true
   });
-  if (res.getResponseCode() !== 200) throw new Error("IA respondeu " + res.getResponseCode() + ": " + res.getContentText().slice(0, 200));
+  if (res.getResponseCode() !== 200) throw new Error("AI answered " + res.getResponseCode() + ": " + res.getContentText().slice(0, 200));
   const text = JSON.parse(res.getContentText()).content.map(c => c.text || "").join("");
   return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
 }

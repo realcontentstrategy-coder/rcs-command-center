@@ -63,11 +63,11 @@ function clientStats(s){
   let level = 'ok';
   if (overdue.length >= 3 || behind > 4 || payDelay > 21) level = 'critico';
   else if (overdue.length || blocked.length >= 3 || behind > 0 || payDelay > 0) level = 'atencao';
-  const why = [overdue.length && `${overdue.length} atrasado(s)`, behind > 0 && `${behind} abaixo do previsto no ciclo`, payDelay > 0 && `pagamento ${payDelay} dias depois do previsto`, blocked.length && `${blocked.length} sem bruto`].filter(Boolean).join(' · ');
+  const why = [overdue.length && `${overdue.length} late`, behind > 0 && `${behind} behind plan in the cycle`, payDelay > 0 && `payment ${payDelay} days later than planned`, blocked.length && `${blocked.length} without raw footage`].filter(Boolean).join(' · ');
   return {scriptsOut, issues, all, rows, overdue, next7, blocked, noEd, toApprove, withClient, backlog, month, postedMonth, cy, cm, expected, payDelay, nextPay, tasks, level, why};
 }
 function aiFor(name){ return (AI?.result?.clientes || []).find(c => c && c.cliente && (norm(c.cliente) === norm(name) || norm(name).includes(norm(c.cliente)) || norm(c.cliente).includes(norm(name)))); }
-const LEVEL_LABEL = {ok:'Em dia', atencao:'Atenção', critico:'Crítico'};
+const LEVEL_LABEL = {ok:'On track', atencao:'Attention', critico:'Critical'};
 
 // ── Visão geral ─────────────────────────────────────────────
 const expanded = new Set();
@@ -80,20 +80,20 @@ function miniStrip(key){
     const st = STAGE[r._ns] || STAGE.none;
     h += `<circle cx="${X(r._date)}" cy="${18 - (i-1)*7}" r="3.4" fill="${st.c==='none'?'var(--bg2)':st.c}" stroke="${isLate(r)?'var(--red)':st.s}" stroke-width="${isLate(r)?1.8:1.2}"/>`;
   });
-  return `<svg class="mini" viewBox="0 0 ${W} 26" preserveAspectRatio="xMidYMid meet" aria-label="3 semanas antes e depois de hoje">${h}</svg>`;
+  return `<svg class="mini" viewBox="0 0 ${W} 26" preserveAspectRatio="xMidYMid meet" aria-label="3 weeks before and after today">${h}</svg>`;
 }
 function buildOverview(){
   renderAI();
   const act = SOURCES.filter(s => enabled[s.key]);
-  const head = `<div class="crow head"><span>Cliente</span><span>Status</span><span>Ciclo atual</span><span class="n">Atrasados</span><span class="n">7 dias</span><span class="n">Pagamento</span><span>3 semanas antes · hoje · 3 semanas depois</span><span></span></div>`;
+  const head = `<div class="crow head"><span>Client</span><span>Status</span><span>Current cycle</span><span class="n">Late</span><span class="n">7 days</span><span class="n">Payment</span><span>3 weeks before · today · 3 weeks after</span><span></span></div>`;
   $('clist').innerHTML = head + act.map(s => {
     const st = STATE[s.key];
-    if (!st.rows?.length) return `<div class="crow" style="cursor:default"><span><span class="nm">${esc(s.name)}</span></span><span class="${st.state==='err'?'red':'muted'}" style="grid-column:2/-1;font-size:12px">${st.state==='err'?esc(st.error):'Baixando…'}</span></div>`;
+    if (!st.rows?.length) return `<div class="crow" style="cursor:default"><span><span class="nm">${esc(s.name)}</span></span><span class="${st.state==='err'?'red':'muted'}" style="grid-column:2/-1;font-size:12px">${st.state==='err'?esc(st.error):'Loading…'}</span></div>`;
     const c = clientStats(s), ai = aiFor(s.name);
     const lvl = ai?.situacao && LEVEL_LABEL[norm(ai.situacao)] ? norm(ai.situacao) : c.level;
     const tipTxt = ai ? [ai.t || ai.diagnostico, ai.d || ai.proxima_acao].filter(Boolean).join(' · ') : c.why;
-    const cyc = c.cy ? `<div class="mbar"><span class="muted">${c.cy.cur.k}º</span><div class="bar"><i style="width:${c.cy.cur.rows.length/c.cy.n*100}%"></i>${c.expected!=null?`<b style="left:${Math.min(100,c.expected/c.cy.n*100)}%"></b>`:''}</div><b>${c.cy.cur.rows.length}/${c.cy.n}</b></div>`
-      : `<span class="muted" style="font-size:12px">${c.postedMonth} no mês</span>`;
+    const cyc = c.cy ? `<div class="mbar"><span class="muted">#${c.cy.cur.k}</span><div class="bar"><i style="width:${c.cy.cur.rows.length/c.cy.n*100}%"></i>${c.expected!=null?`<b style="left:${Math.min(100,c.expected/c.cy.n*100)}%"></b>`:''}</div><b>${c.cy.cur.rows.length}/${c.cy.n}</b></div>`
+      : `<span class="muted" style="font-size:12px">${c.postedMonth} this month</span>`;
     const open = expanded.has(s.key);
     return `<button class="crow" data-row="${esc(s.key)}" aria-expanded="${open}">
       <span><span class="nm">${esc(s.name)}</span> <span class="am">${esc(s.am)}</span></span>
@@ -101,7 +101,7 @@ function buildOverview(){
       <span class="c-cycle">${cyc}</span>
       <span class="n c-late ${c.overdue.length?'red':'faint'}">${c.overdue.length}</span>
       <span class="n c-next ${c.next7.length?'':'orange'}">${c.next7.length}</span>
-      <span class="n c-pay ${c.payDelay>0?'orange':'faint'}">${c.payDelay==null?'—':c.payDelay>0?'+'+c.payDelay+'d':'em dia'}</span>
+      <span class="n c-pay ${c.payDelay>0?'orange':'faint'}">${c.payDelay==null?'—':c.payDelay>0?'+'+c.payDelay+'d':'on time'}</span>
       <span class="c-strip">${miniStrip(s.key)}</span>
       <span class="chev">›</span></button>
       ${open ? `<div class="cexp">${timelineCard(s, 'ov')}</div>` : ''}`;
