@@ -18,7 +18,7 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
                                           Mapa de Status (classificação dos status)
                                           API da Anthropic (análise da IA)
 ```
-- Site público: GitHub Pages do repo `realcontentstrategy-coder/rcs-command-center`, branch `main`, arquivo `index.html`. `antigo-index.html` e `producao.html` são versões antigas — não editar.
+- Site público: GitHub Pages do repo `realcontentstrategy-coder/rcs-command-center`, branch `main`: `index.html` + `css/` + `js/`. `antigo-index.html` e `producao.html` são versões antigas — não editar.
 - Backend: `apps-script/Code.gs`.
   - Projeto Apps Script: `1xyTQOVhE4udSW71qxo7w49l6f-BrT781UH-0nTQ3us_svG0YkZ_ZU7lp`
   - Implantação (URL fixa usada pelo site): `AKfycbwoiQpw0B0yMp-wPyxPj2SE9kSrDq8vBDlofYQMuzqsE_baQYhTw4PRslmnORXoehJzAQ`
@@ -35,7 +35,11 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
 - Aba de tarefas: `id, text, owner, client, due, status, created, meeting, done_at, updated`.
 - `runAnalysis`: `claude-sonnet-5-5`, max 8000 tokens; `extractJson` + chamada de reparo com Haiku se o JSON vier quebrado; salva na aba `IA`.
 
-## Frontend (index.html)
+## Frontend (index.html + css/ + js/)
+- `index.html` só tem o HTML; estilos em `css/painel.css`; scripts comuns (sem módulos, sem build), carregados nesta ordem e compartilhando as mesmas variáveis globais:
+  `js/config.js` (SOURCES, CONTRACTS, STAGES, utilidades) → `api.js` (servidor e login) → `montagem.js` (buildAll) → `visao-geral.js` (ciclos, contrato, métricas) → `linha-do-tempo.js` → `fila-editores.js` → `atividades.js` → `ia.js` (aiInput, runAI) → `app.js` (Fontes, eventos, início).
+  - A ordem importa: código que roda na carga só pode usar o que veio antes. Funções chamadas depois (cliques, `buildAll`) podem estar em qualquer arquivo.
+  - **Cache:** todo `?v=N` no `index.html` tem o mesmo número; aumente em todos quando mudar algo em `css/` ou `js/`. O pre-commit bloqueia se esquecer.
 - Abas: Visão geral, Linha do tempo, Atividades, Fila, Editores.
 - Etapas (`STAGES`) com cores por fase — Pré-produção (cinza/amarelo/laranja), Produção (verdes), Aprovação (roxos/azul), Publicação (ciano/preto). `outros` = cancelado, fica fora. Itens sem data aparecem vazados e tracejados na área de backlog.
 - Ciclos: posts postados ordenados por data e agrupados pelo tamanho do lote (Lakehouse 12, Miguel 10, OnPod 20, We Wrap It 20, MB Tax 20). Seletor de ciclo por cliente (ex.: MB Tax ciclo 4 = 20/20).
@@ -59,7 +63,7 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
 - O `clasp clone` baixa o código como `Code.js`; no repo ele fica como `Code.gs` (o clasp envia os dois do mesmo jeito).
 
 ## Testar antes de publicar
-- Rode `python3 -m http.server 8765 --bind 127.0.0.1` na pasta do repo (ou use `painel-local` do `.claude/launch.json`) e abra `http://127.0.0.1:8765/index.html`.
+- Rode `python3 scripts/servidor-local.py` na pasta do repo (ou `painel-local` do `.claude/launch.json`). Não use `python3 -m http.server`: a fila de 5 conexões faz o macOS recusar parte dos `js/` e abra `http://127.0.0.1:8765/index.html`.
 - Em `localhost` o painel carrega `dev/mock.js` e usa **dados falsos**: mesmas ações e formatos do `Code.gs`, entra sem senha, atividades e IA ficam no `localStorage`, faixa laranja "MODO DE TESTE" embaixo. Nada vai para o servidor real.
   - `?mock=0` usa o servidor real · `?seed=7` sorteia outros dados · `?lento=1` simula espera longa · `RCS_MOCK.reset()` no console zera atividades e IA falsas.
   - Ao mudar o formato de uma resposta no `Code.gs`, atualize o `dev/mock.js` junto.
