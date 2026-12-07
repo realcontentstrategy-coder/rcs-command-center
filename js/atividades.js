@@ -27,6 +27,13 @@ function taskCard(t, showClient, showOwner){
 function renderTasks(){
   const fc = $('t-fclient').value, fo = $('t-fowner').value, showDone = $('t-showdone').checked;
   let list = TASKS.filter(t => (showDone || t.status !== 'done') && (!fc || t.client === fc) && (!fo || t.owner === fo));
+  // Melhorias de gestão/tec: decisões de processo para consultar o time, em seção própria
+  const imp = list.filter(t => t.kind === 'melhoria'); list = list.filter(t => t.kind !== 'melhoria');
+  const impOpen = imp.filter(t => t.status !== 'done').length;
+  $('improve').hidden = !imp.length;
+  $('improve').innerHTML = imp.length ? `<h3>Melhorias de gestão/tec <span class="count">${impOpen}</span></h3>
+    <p class="faint eq-sub">Pontos de processo para decidir com o time antes de mudar planilha ou painel.</p>
+    <div class="improve-list">${imp.sort((a,b) => (a.status==='done')-(b.status==='done') || (a.created||0)-(b.created||0)).map(t => taskCard(t, true, true)).join('')}</div>` : '';
   const order = t => (t.status === 'done' ? 2 : t.status === 'doing' ? 0 : 1);
   list.sort((a,b) => order(a)-order(b) || (a.due||'9999').localeCompare(b.due||'9999') || (a.created||0)-(b.created||0));
   const groups = tGroup === 'owner' ? TEAM.concat([...new Set(list.map(t => t.owner).filter(o => o && !TEAM.includes(o)))]) : clientNames().filter(c => list.some(t => t.client === c));
@@ -44,7 +51,7 @@ function renderTasks(){
 async function saveTask(e){
   e.preventDefault(); if (!PW) return;
   const text = $('t-text').value.trim(); if (!text) return;
-  const body = {text, owner:$('t-owner').value, client:$('t-client').value, due:$('t-due').value || ''};
+  const body = {text, owner:$('t-owner').value, client:$('t-client').value, due:$('t-due').value || '', kind:$('t-kind').value};
   $('t-save').disabled = true;
   try {
     if (editingId) { const j = await api('task_update', {id: editingId, patch: body}, true); TASKS = TASKS.map(t => t.id === editingId ? {...j.task, created:Number(j.task.created)} : t); }
@@ -56,7 +63,7 @@ async function saveTask(e){
 }
 function cancelEdit(){ editingId = null; $('t-save').textContent = 'Adicionar'; $('t-cancel-edit').hidden = true; }
 const pendingDel = new Set();
-$('board').addEventListener('click', async e => {
+const onTaskClick = async e => {
   const b = e.target.closest('[data-act]'); if (!b || !PW) return;
   const card = b.closest('.task'); const id = card?.dataset.id; const t = TASKS.find(x => x.id === id); if (!t) return;
   try {
@@ -65,11 +72,13 @@ $('board').addEventListener('click', async e => {
     if (b.dataset.act === 'toggle') await upd({status: b.checked ? 'done' : 'todo'});
     else if (b.dataset.act === 'doing') await upd({status: t.status === 'doing' ? 'todo' : 'doing'});
     else if (b.dataset.act === 'edit') {
-      editingId = id; $('t-text').value = t.text || ''; $('t-owner').value = t.owner || TEAM[0]; $('t-client').value = t.client || ''; $('t-due').value = t.due || '';
+      editingId = id; $('t-text').value = t.text || ''; $('t-kind').value = t.kind || ''; $('t-owner').value = t.owner || TEAM[0]; $('t-client').value = t.client || ''; $('t-due').value = t.due || '';
       $('t-save').textContent = 'Salvar'; $('t-cancel-edit').hidden = false; $('t-text').focus(); window.scrollTo({top:0, behavior:'smooth'});
     } else if (b.dataset.act === 'del') {
       if (!pendingDel.has(id)) { pendingDel.add(id); b.textContent = 'confirmar?'; setTimeout(() => { pendingDel.delete(id); if (b.isConnected) b.textContent = 'apagar'; }, 3000); return; }
       pendingDel.delete(id); TASKS = TASKS.filter(x => x.id !== id); renderTasks(); buildOverview(); await api('task_delete', {id}, true);
     }
   } catch (err) { $('task-status').textContent = 'Não foi possível salvar (' + (err.code||'erro') + ').'; }
-});
+};
+$('board').addEventListener('click', onTaskClick);
+$('improve').addEventListener('click', onTaskClick);

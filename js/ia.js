@@ -13,7 +13,7 @@ function aiInput(){
   });
   const ed = {}; ROWS.filter(r => EDIT_STAGES.includes(r._ns)).forEach(r => { const n = String(r.editor||'').trim() || '(sem editor)'; ed[n] = (ed[n]||0)+1; });
   const issues = ROWS.flatMap(r => rowIssues(r).map(x => `- ${r._client}: "${titleOf(r).slice(0,50)}" → ${x.t}`)).slice(0, 15).join('\n');
-  const tasks = TASKS.filter(t => t.status !== 'done').map(t => `- [${t.owner}] ${t.client}: ${t.text}${t.due ? ' (prazo '+t.due+')' : ''}`).join('\n');
+  const tasks = TASKS.filter(t => t.status !== 'done').map(t => `- ${t.kind === 'melhoria' ? '[melhoria de processo, decidir com o time] ' : ''}[${t.owner}] ${t.client}: ${t.text}${t.due ? ' (prazo '+t.due+')' : ''}`).join('\n');
   return `Você é o gestor de operações da RCS, agência de vídeos curtos para redes sociais. Hoje é ${TODAY.toLocaleDateString('pt-BR')}.
 Equipe: Let (sócia: estratégia, aprova vídeos, grava), Leo (sócio: tráfego, funil, comercial), Mony (AM de DZAP, MB Tax, We Wrap It, Pri TCF), Flávia (AM de Agent Miguel, Lakehouse, OnPod). Editores: Gabi, Daniel, Marcelle, Leticia Lima.
 Fluxo: ideia → roteiro → a gravar → gravado → edição → revisão interna da RCS → com o cliente → aprovado → agendado → postado. O cliente paga o próximo ciclo quando o ciclo atual de vídeos é postado.

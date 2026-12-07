@@ -111,13 +111,14 @@
       t(3, '[teste] Marcar gravação', 'Flávia', 'OnPod', 5, 'todo'),
       t(4, '[teste] Ajustar legenda dos agendados', 'Leo', 'We Wrap It', null, 'todo'),
       t(5, '[teste] Enviar vídeos para aprovação', 'Flávia', 'Agent Miguel', 0, 'done'),
+      { ...t(6, '[teste] Definir com o time o que significa o status X', 'Leo', 'Geral', null, 'todo'), kind: 'melhoria' },
     ];
   }
   const loadTasks = () => { try { const v = JSON.parse(localStorage.getItem(TASKS_KEY)); if (Array.isArray(v)) return v; } catch {} const s = seedTasks(); saveTasks(s); return s; };
   const saveTasks = list => localStorage.setItem(TASKS_KEY, JSON.stringify(list));
   function clean(t) {
     const out = {};
-    ['text', 'owner', 'client', 'due', 'status', 'meeting'].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 400); });
+    ['text', 'owner', 'client', 'due', 'status', 'meeting', 'kind'].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 400); });
     if (out.status && !['todo', 'doing', 'done'].includes(out.status)) out.status = 'todo';
     if (out.due && !/^\d{4}-\d{2}-\d{2}$/.test(out.due)) out.due = '';
     return out;
@@ -156,7 +157,7 @@
       case 'task_add': {
         await wait(150); const c = clean(p.task || {}); if (!c.text) return { ok: false, error: 'Atividade sem texto' };
         const now = String(Date.now());
-        const task = { id: 't' + now, text: c.text, owner: c.owner || '', client: c.client || '', due: c.due || '', status: c.status || 'todo', created: now, meeting: c.meeting || '', done_at: '', updated: now };
+        const task = { id: 't' + now, text: c.text, owner: c.owner || '', client: c.client || '', due: c.due || '', status: c.status || 'todo', created: now, meeting: c.meeting || '', done_at: '', updated: now, kind: c.kind || '' };
         const list = loadTasks(); list.push(task); saveTasks(list); return { ok: true, task };
       }
       case 'task_update': {

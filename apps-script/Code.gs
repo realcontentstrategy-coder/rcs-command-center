@@ -229,7 +229,9 @@ function autorizarLeituraDoDrive() {
 // ============================================================
 // PLANILHA DE DADOS DO PAINEL (atividades e análises)
 // ============================================================
-const TASK_COLS = ["id", "text", "owner", "client", "due", "status", "created", "meeting", "done_at", "updated"];
+// kind: "" = atividade; "melhoria" = melhoria de gestão/tec para consultar o time
+const TASK_COLS = ["id", "text", "owner", "client", "due", "status", "created", "meeting", "done_at", "updated", "kind"];
+const TASK_KINDS = ["", "melhoria"];
 function getDataSpreadsheet() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty("PANEL_DATA_ID");
@@ -241,7 +243,13 @@ function getDataSpreadsheet() {
   props.setProperty("PANEL_DATA_ID", ss.getId());
   return ss;
 }
-function taskSheet() { return getDataSpreadsheet().getSheetByName("Atividades"); }
+function taskSheet() {
+  const sh = getDataSpreadsheet().getSheetByName("Atividades");
+  // coluna nova no fim: escreve o cabeçalho se ainda não existir (linhas antigas ficam como atividade comum)
+  const last = TASK_COLS.length;
+  if (sh.getRange(1, last).getValue() !== TASK_COLS[last - 1]) sh.getRange(1, last).setValue(TASK_COLS[last - 1]).setFontWeight("bold");
+  return sh;
+}
 function listTasks() {
   const sh = taskSheet(); const last = sh.getLastRow(); if (last < 2) return [];
   return sh.getRange(2, 1, last - 1, TASK_COLS.length).getDisplayValues()
@@ -249,7 +257,8 @@ function listTasks() {
 }
 function cleanTask(t) {
   const out = {};
-  ["text", "owner", "client", "due", "status", "meeting"].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 400); });
+  ["text", "owner", "client", "due", "status", "meeting", "kind"].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 600); });
+  if (out.kind != null && TASK_KINDS.indexOf(out.kind) < 0) out.kind = "";
   if (out.status && ["todo", "doing", "done"].indexOf(out.status) < 0) out.status = "todo";
   if (out.due && !/^\d{4}-\d{2}-\d{2}$/.test(out.due)) out.due = "";
   return out;
@@ -262,7 +271,7 @@ function addTask(t) {
   return withLock(() => {
     const c = cleanTask(t); const now = String(Date.now());
     const task = { id: "t" + now + Math.floor(Math.random() * 1000), text: c.text || "", owner: c.owner || "", client: c.client || "", due: c.due || "",
-      status: c.status || "todo", created: now, meeting: c.meeting || "", done_at: "", updated: now };
+      status: c.status || "todo", created: now, meeting: c.meeting || "", done_at: "", updated: now, kind: c.kind || "" };
     if (!task.text) throw new Error("Atividade sem texto");
     const sh = taskSheet(); sh.getRange(sh.getLastRow() + 1, 1, 1, TASK_COLS.length).setNumberFormat("@").setValues([TASK_COLS.map(k => task[k])]);
     return task;
@@ -292,7 +301,7 @@ function importTasks(tasks) {
   return withLock(() => {
     const sh = taskSheet(); const existing = listTasks().map(t => t.id);
     const rows = tasks.filter(t => t && t.id && existing.indexOf(String(t.id)) < 0).map(t => {
-      const c = cleanTask(t); return [String(t.id), c.text || "", c.owner || "", c.client || "", c.due || "", c.status || "todo", String(t.created || Date.now()), c.meeting || "", String(t.done_at || ""), String(Date.now())];
+      const c = cleanTask(t); return [String(t.id), c.text || "", c.owner || "", c.client || "", c.due || "", c.status || "todo", String(t.created || Date.now()), c.meeting || "", String(t.done_at || ""), String(Date.now()), c.kind || ""];
     });
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, TASK_COLS.length).setNumberFormat("@").setValues(rows);
     return rows.length;

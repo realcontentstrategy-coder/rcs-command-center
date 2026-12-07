@@ -8,7 +8,7 @@
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/painel.css?v=13">
+<link rel="stylesheet" href="css/painel.css?v=14">
 </head>
 <body>
 
@@ -48,7 +48,8 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   <div class="view" id="view-tasks">
     <div class="section-head"><h2>Atividades</h2><span class="muted" style="font-size:11px" id="task-status">Carregando…</span></div>
     <form class="task-form" id="task-form" autocomplete="off">
-      <input class="inp" id="t-text" placeholder="Nova atividade" required maxlength="300">
+      <input class="inp" id="t-text" placeholder="Nova atividade" required maxlength="600">
+      <select class="inp" id="t-kind" aria-label="Tipo"><option value="">Atividade</option><option value="melhoria">Melhoria gestão/tec</option></select>
       <select class="inp" id="t-owner"></select>
       <select class="inp" id="t-client"></select>
       <input class="inp" id="t-due" type="date" title="Prazo">
@@ -61,6 +62,7 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
       <label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="t-showdone"> Concluídas</label>
       <button class="btn-sm" id="t-cancel-edit" type="button" hidden>Cancelar edição</button>
     </div>
+    <section class="improve" id="improve" hidden></section>
     <div class="board" id="board"></div>
   </div>
 
@@ -106,14 +108,14 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
-<script src="js/config.js?v=13"></script>
-<script src="js/api.js?v=13"></script>
-<script src="js/montagem.js?v=13"></script>
-<script src="js/visao-geral.js?v=13"></script>
-<script src="js/linha-do-tempo.js?v=13"></script>
-<script src="js/fila-editores.js?v=13"></script>
-<script src="js/atividades.js?v=13"></script>
-<script src="js/ia.js?v=13"></script>
-<script src="js/app.js?v=13"></script>
+<script src="js/config.js?v=14"></script>
+<script src="js/api.js?v=14"></script>
+<script src="js/montagem.js?v=14"></script>
+<script src="js/visao-geral.js?v=14"></script>
+<script src="js/linha-do-tempo.js?v=14"></script>
+<script src="js/fila-editores.js?v=14"></script>
+<script src="js/atividades.js?v=14"></script>
+<script src="js/ia.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>

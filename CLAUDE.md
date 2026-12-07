@@ -45,6 +45,7 @@ GitHub Pages (index.html)  ──fetch──>  Google Apps Script web app (apps-
   - A ordem importa: código que roda na carga só pode usar o que veio antes. Funções chamadas depois (cliques, `buildAll`) podem estar em qualquer arquivo.
   - **Cache:** todo `?v=N` no `index.html` tem o mesmo número; aumente em todos quando mudar algo em `css/` ou `js/`. O pre-commit bloqueia se esquecer.
 - Abas: Visão geral, Linha do tempo, Atividades, Fila, Editores.
+- Atividades têm `kind`: vazio = atividade comum; `melhoria` = ponto de gestão/tec (processo, padrão de planilha) para decidir com o time. Melhorias aparecem numa seção própria acima do quadro e entram no resumo da IA. Problemas de dados que o painel encontra viram melhoria, não correção silenciosa.
 - Etapas (`STAGES`) com cores por fase — Pré-produção (cinza/amarelo/laranja), Produção (verdes), Aprovação (roxos/azul), Publicação (ciano/preto). `outros` = cancelado, fica fora. Itens sem data aparecem vazados e tracejados na área de backlog.
 - Ciclos: posts postados ordenados por data e agrupados pelo tamanho do lote (Lakehouse 12, Miguel 10, OnPod 20, We Wrap It 20, MB Tax 20). Seletor de ciclo por cliente (ex.: MB Tax ciclo 4 = 20/20).
 - `CONTRACTS`: d0, 28 dias de preparação, lotes a cada 30 dias, pagamentos 1–4 projetados. We Wrap It é mensal (`monthly:true`, `paid:[...]`). Para registrar pagamento novo, acrescente a data em `paid` — sem valores.

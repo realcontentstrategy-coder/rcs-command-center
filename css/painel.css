@@ -152,7 +152,7 @@ a.row-link{color:var(--fg);font-weight:500}a.row-link:hover{color:var(--accent)}
 .e-lbl{font-size:10px;color:var(--fg2);font-weight:600}
 
 /* atividades */
-.task-form{display:grid;grid-template-columns:minmax(0,1fr) 120px 140px 150px auto;gap:8px;margin-bottom:12px}
+.task-form{display:grid;grid-template-columns:minmax(0,1fr) 150px 120px 140px 150px auto;gap:8px;margin-bottom:12px}
 .task-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
 .seg button{padding:6px 12px;font-size:12px;font-weight:600;color:var(--fg2);background:var(--bg2)}
@@ -189,3 +189,8 @@ a.row-link{color:var(--fg);font-weight:500}a.row-link:hover{color:var(--accent)}
 .eq-sub{font-size:12px;margin:0 0 8px}
 .pop ul{margin:4px 0 0 16px;display:flex;flex-direction:column;gap:3px}
 .pop .orange{color:var(--orange);font-weight:600}
+.improve{background:#fffbeb;border:1px solid #fcd34d;border-radius:var(--radius-lg);padding:10px 12px;margin-bottom:12px}
+.improve h3{font-size:13px;font-weight:700;display:flex;gap:8px;align-items:center;margin-bottom:2px}
+.improve .eq-sub{margin-bottom:8px}
+.improve-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px}
+.t-kind{font-size:10px;font-weight:700;letter-spacing:.04em;color:#92400e}
