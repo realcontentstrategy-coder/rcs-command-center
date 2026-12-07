@@ -1,2 +1,10 @@
 #!/bin/sh
-exec sh scripts/checar-precos.sh
+# 1) nada de preços no painel
+sh scripts/checar-precos.sh || exit 1
+# 2) mudou css/ ou js/? então o ?v= do index.html precisa mudar, senão navegadores ficam com a versão antiga em cache
+if git diff --cached --name-only | grep -qE '^(css|js)/'; then
+  if ! git diff --cached -U0 index.html | grep -qE '^\+.*\?v=[0-9]+"'; then
+    echo "Bloqueado: css/ ou js/ mudou, mas o ?v= no index.html não. Aumente o número em todos os ?v= do index.html."
+    exit 1
+  fi
+fi
