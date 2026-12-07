@@ -8,7 +8,7 @@
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/painel.css?v=17">
+<link rel="stylesheet" href="css/painel.css?v=18">
 </head>
 <body>
 
@@ -55,7 +55,9 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
       <select class="filter-select" id="cal-editor" aria-label="Editor"></select>
       <a class="btn-sm" id="cal-open" target="_blank" rel="noopener">Open sheet ↗</a>
       <button class="btn-sm" id="cal-refresh" type="button">Reload</button>
+      <button class="btn-sm btn-primary" id="cal-add" type="button">+ New row</button>
     </div>
+    <div class="cal-msg" id="cal-msg" aria-live="polite"></div>
     <div id="cal-table"></div>
   </div>
 
@@ -94,6 +96,8 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 
   <div class="view" id="view-editors">
+    <div class="task-tools"><div class="seg" id="ed-mode"><button data-m="queue" class="on">Queue</button><button data-m="payout">Payout</button></div></div>
+    <div id="payout-section" hidden></div>
     <div id="editor-grid-section"><div class="editor-grid" id="editor-grid"></div></div>
     <div id="editor-queue-section" hidden>
       <div class="section-head"><h2 id="editor-queue-name"></h2>
@@ -115,9 +119,19 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
 <div class="overlay" id="cal-long" hidden>
   <div class="modal" role="dialog" aria-labelledby="cal-long-title">
     <h2 id="cal-long-title" style="font-size:15px"></h2>
-    <div class="cal-long-body" id="cal-long-body"></div>
-    <div class="modal-actions"><a class="btn-sm" id="cal-long-link" target="_blank" rel="noopener" hidden>Open link ↗</a><button class="btn-sm btn-primary" id="cal-long-close" type="button">Close</button></div>
+    <textarea class="inp cal-long-text" id="cal-long-text" rows="14"></textarea>
+    <div class="muted" id="cal-long-note" style="font-size:12px"></div>
+    <div class="modal-actions"><a class="btn-sm" id="cal-long-link" target="_blank" rel="noopener" hidden style="margin-right:auto">Open link ↗</a><button class="btn-sm" id="cal-long-close" type="button">Close</button><button class="btn-sm btn-primary" id="cal-long-save" type="button">Save to sheet</button></div>
   </div>
+</div>
+
+<div class="overlay" id="cal-new" hidden>
+  <form class="modal" id="nr-form" role="dialog" aria-labelledby="nr-title" autocomplete="off">
+    <h2 id="nr-title" style="font-size:16px">New row</h2>
+    <div class="nr-grid" id="nr-fields"></div>
+    <div class="muted" id="nr-msg" style="font-size:12px;min-height:14px"></div>
+    <div class="modal-actions"><button class="btn-sm" id="nr-cancel" type="button">Cancel</button><button class="btn-sm btn-primary" id="nr-save" type="submit">Add to sheet</button></div>
+  </form>
 </div>
 
 <div class="overlay" id="task-modal" hidden>
@@ -151,15 +165,16 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
-<script src="js/config.js?v=17"></script>
-<script src="js/api.js?v=17"></script>
-<script src="js/montagem.js?v=17"></script>
-<script src="js/visao-geral.js?v=17"></script>
-<script src="js/linha-do-tempo.js?v=17"></script>
-<script src="js/fila-editores.js?v=17"></script>
-<script src="js/atividades.js?v=17"></script>
-<script src="js/calendar.js?v=17"></script>
-<script src="js/ia.js?v=17"></script>
-<script src="js/app.js?v=17"></script>
+<script src="js/config.js?v=18"></script>
+<script src="js/api.js?v=18"></script>
+<script src="js/montagem.js?v=18"></script>
+<script src="js/visao-geral.js?v=18"></script>
+<script src="js/linha-do-tempo.js?v=18"></script>
+<script src="js/fila-editores.js?v=18"></script>
+<script src="js/atividades.js?v=18"></script>
+<script src="js/calendar.js?v=18"></script>
+<script src="js/payout.js?v=18"></script>
+<script src="js/ia.js?v=18"></script>
+<script src="js/app.js?v=18"></script>
 </body>
 </html>

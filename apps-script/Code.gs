@@ -78,6 +78,10 @@ function handle(action, p, pw) {
       case "task_update": return { ok: true, task: updateTask(p.id, p.patch || {}) };
       case "task_delete": deleteTask(p.id); return { ok: true };
       case "calendar": return { ok: true, calendar: readCalendar(p.client || "", p.refresh === true || p.refresh === "1") };
+      case "cal_update": return { ok: true, ...calUpdate(p.client || "", p.row, p.patch || {}, p.expect || {}, !!p.dry) };
+      case "cal_add": return { ok: true, ...calAdd(p.client || "", p.values || {}, !!p.dry) };
+      case "payout": return { ok: true, payout: payoutData(p.refresh === true || p.refresh === "1") };
+      case "payout_mark": return { ok: true, ...payoutMark(p.items || [], p.date || "", !!p.dry) };
       case "sheet_schema": return { ok: true, schema: sheetSchema(p.client || "") };
       case "task_reorder": return { ok: true, count: reorderTasks(p.ids || [], p.moved || "", p.patch || null) };
       case "tasks_import": return { ok: true, count: importTasks(p.tasks || []) };
@@ -377,28 +381,48 @@ function statusEn(raw) {
   ];
   const hit = rules.find(r => r[0].test(s)); return hit ? hit[1] : String(raw).trim();
 }
-function readCalendar(key, refresh) {
+// Opens the client's calendar tab and maps its columns onto CAL_COLS (shared by read, edit, add and payout).
+function calContext(key) {
   const client = CLIENTS.find(c => c.key === key); if (!client) throw new Error("Unknown client");
-  const cache = CacheService.getScriptCache(), ck = "cal2_" + key;
-  if (!refresh) { const hit = cache.get(ck); if (hit) return JSON.parse(hit); }
   const ss = SpreadsheetApp.openById(client.spreadsheetId), tz = ss.getSpreadsheetTimeZone();
   const sheet = findContentCalendarSheet(ss, client.tabHints); if (!sheet) throw new Error("Calendar tab not found");
   const data = sheet.getDataRange().getValues();
-  let h = data.slice(0, 6).findIndex(r => r.some(c => String(c).toLowerCase().trim() === "status")); if (h < 0) throw new Error("Status column not found");
+  const h = data.slice(0, 6).findIndex(r => r.some(c => String(c).toLowerCase().trim() === "status")); if (h < 0) throw new Error("Status column not found");
   const head = data[h].map(c => String(c).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim());
   const body = data.slice(h + 1);
   const isCheckbox = i => { const v = body.slice(0, 50).map(r => r[i]).filter(x => x !== ""); return v.length > 0 && v.every(x => typeof x === "boolean"); };
   const idx = {};
   CAL_COLS.forEach(c => { idx[c.k] = head.findIndex((x, i) => x && !CAL_SKIP.test(x) && c.re.test(x) && !isCheckbox(i) && Object.values(idx).indexOf(i) < 0); });
-  // Options of the dropdowns (first data row that has a rule), to replicate the sheet's lists
-  const options = {};
-  const dvRow = body.length ? sheet.getRange(h + 2, 1, Math.min(body.length, 30), head.length).getDataValidations() : [];
-  ["editor", "strategy", "freebie"].forEach(k => {
-    const i = idx[k]; if (i < 0) return;
-    const rule = dvRow.map(r => r[i]).find(Boolean);
-    if (rule && rule.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) options[k] = (rule.getCriteriaValues()[0] || []).map(String);
+  let dv = null;
+  const listOptions = k => {
+    const i = idx[k]; if (i < 0 || !body.length) return null;
+    if (!dv) dv = sheet.getRange(h + 2, 1, Math.min(body.length, 30), head.length).getDataValidations();
+    const rule = dv.map(r => r[i]).find(Boolean);
+    return rule && rule.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST ? (rule.getCriteriaValues()[0] || []).map(String) : null;
+  };
+  return { key, client, ss, tz, sheet, h, head, body, idx, listOptions, first: h + 2 };
+}
+// One sheet row as the panel sees it: dates as yyyy-MM-dd, text trimmed, status in the English list.
+function calRowValues(ctx, r) {
+  const v = {};
+  CAL_COLS.forEach(c => {
+    const i = ctx.idx[c.k]; if (i < 0) return;
+    const x = r[i];
+    if (c.type === "date") { const d = parseDate(x); v[c.k] = d ? Utilities.formatDate(d, ctx.tz, "yyyy-MM-dd") : (x === "" || x === false ? "" : String(x).slice(0, 40)); }
+    else v[c.k] = String(x == null ? "" : x).trim().slice(0, c.type === "long" ? 4000 : 300);
   });
-  // Links inside cells (rich text), for link and long-text columns
+  v.statusRaw = v.status || ""; if (v.status != null) v.status = statusEn(v.status);
+  return v;
+}
+function readCalendar(key, refresh) {
+  const cache = CacheService.getScriptCache(), ck = "cal2_" + key;
+  if (!refresh) { const hit = cache.get(ck); if (hit) return JSON.parse(hit); }
+  const ctx = calContext(key), { sheet, body, idx, h } = ctx;
+  const options = {};
+  ["editor", "strategy", "freebie"].forEach(k => { const o = ctx.listOptions(k); if (o) options[k] = o; });
+  const statusList = ctx.listOptions("status");
+  // English statuses this sheet can hold (its own list mapped to English); without a list, all of them
+  const statusAllowed = statusList ? STATUS_EN.filter(s => statusList.some(o => statusEn(o) === s)) : STATUS_EN.slice();
   const links = {};
   CAL_COLS.filter(c => c.type === "link" || c.type === "long").forEach(c => {
     const i = idx[c.k]; if (i < 0 || !body.length) return;
@@ -411,27 +435,138 @@ function readCalendar(key, refresh) {
   });
   const rows = [];
   body.forEach((r, j) => {
-    const v = {}, l = {};
-    CAL_COLS.forEach(c => {
-      const i = idx[c.k]; if (i < 0) return;
-      const x = r[i];
-      if (c.type === "date") { const d = parseDate(x); v[c.k] = d ? Utilities.formatDate(d, tz, "yyyy-MM-dd") : (x === "" || x === false ? "" : String(x).slice(0, 40)); }
-      else v[c.k] = String(x == null ? "" : x).trim().slice(0, c.type === "long" ? 4000 : 300);
-      if (links[c.k] && links[c.k][j]) l[c.k] = links[c.k][j];
-    });
-    if (!Object.keys(v).some(k => v[k])) return;
+    const v = calRowValues(ctx, r), l = {};
+    if (!Object.keys(v).some(k => k !== "statusRaw" && v[k])) return;
+    Object.keys(links).forEach(k => { if (links[k][j]) l[k] = links[k][j]; });
     const pd = parseDate(r[idx.posting]);
     if (pd && pd < CAL_SINCE) return;
-    v.statusRaw = v.status || ""; v.status = statusEn(v.status);
     // no posting date: keep only the active backlog (old posted/canceled rows and rows without status stay out)
     if (!pd && (!v.status || CAL_CLOSED.indexOf(v.status) >= 0)) return;
     rows.push({ row: h + 2 + j, v, l });
   });
-  const out = { key, tab: sheet.getName(), gid: sheet.getSheetId(), url: ss.getUrl(), since: "2026-08-01",
+  const out = { key, tab: sheet.getName(), gid: sheet.getSheetId(), url: ctx.ss.getUrl(), since: "2026-08-01",
     cols: CAL_COLS.filter(c => idx[c.k] >= 0).map(c => ({ k: c.k, label: c.label, type: c.type })),
-    missing: CAL_COLS.filter(c => idx[c.k] < 0).map(c => c.label), status: STATUS_EN, options, rows, at: Date.now() };
+    missing: CAL_COLS.filter(c => idx[c.k] < 0).map(c => c.label), status: statusAllowed, options, rows, at: Date.now() };
   try { const txt = JSON.stringify(out); if (txt.length < 95000) cache.put(ck, txt, 300); } catch (e) {}
   return out;
+}
+
+// ── Editing from the panel (stage 2): the client's sheet stays the source ──
+// Converts a panel value into what the sheet cell should hold. Status goes back in the sheet's own words.
+function calCellValue(ctx, k, value, editor) {
+  const c = CAL_COLS.find(x => x.k === k);
+  if (!c || c.k === "statusRaw") throw new Error("Column " + k + " can't be edited");
+  if (ctx.idx[k] < 0) throw new Error("This sheet has no " + c.label + " column");
+  const s = String(value == null ? "" : value).trim();
+  if (c.type === "date") {
+    if (!s) return "";
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) throw new Error("Invalid date for " + c.label);
+    return new Date(+m[1], +m[2] - 1, +m[3]);
+  }
+  if (c.type === "status") {
+    if (!s) return "";
+    const list = ctx.listOptions("status");
+    if (!list) return s;
+    if (list.indexOf(s) >= 0) return s;
+    const same = list.filter(o => statusEn(o) === s);
+    if (!same.length) throw new Error("Status \"" + s + "\" isn't in this sheet's list");
+    if (same.length === 1) return same[0];
+    // several options mean the same (some carry an editor's name): prefer the generic one, then the row's editor
+    const named = /gabi|gab\b|marcelle|mony|daniel|leticia|let\b/i;
+    const generic = same.filter(o => !named.test(o)); if (generic.length) return generic[0];
+    const first = String(editor || "").trim().split(/\s+/)[0];
+    const mine = first ? same.filter(o => new RegExp("\\b" + first.slice(0, 3), "i").test(o)) : [];
+    if (mine.length === 1) return mine[0];
+    throw new Error("This sheet has more than one \"" + s + "\" option (" + same.join(", ") + "). Set it in the sheet.");
+  }
+  return s.slice(0, c.type === "long" ? 20000 : 1000);
+}
+// Updates cells of one row. `expect` holds the values the panel saw; if the row changed (or rows moved), nothing is written.
+function calUpdate(key, row, patch, expect, dry) {
+  return withLock(() => {
+    const ctx = calContext(key), j = Number(row) - ctx.first;
+    if (!(j >= 0 && j < ctx.body.length)) throw new Error("Row " + row + " not found");
+    const cur = calRowValues(ctx, ctx.body[j]);
+    const diff = Object.keys(expect || {}).filter(k => String(cur[k] == null ? "" : cur[k]) !== String(expect[k] == null ? "" : expect[k]));
+    if (diff.length) return { conflict: true, fields: diff, row: { row: Number(row), v: cur } };
+    const editor = patch.editor != null ? patch.editor : cur.editor;
+    const writes = Object.keys(patch || {}).map(k => ({ k, col: ctx.idx[k] + 1, value: calCellValue(ctx, k, patch[k], editor) }));
+    if (dry) return { dry: true, writes: writes.map(w => ({ k: w.k, a1: ctx.sheet.getRange(Number(row), w.col).getA1Notation(), value: w.value instanceof Date ? Utilities.formatDate(w.value, ctx.tz, "yyyy-MM-dd") : w.value })) };
+    writes.forEach(w => ctx.sheet.getRange(Number(row), w.col).setValue(w.value));
+    SpreadsheetApp.flush();
+    CacheService.getScriptCache().removeAll(["cal2_" + key, "payout1"]);
+    const fresh = ctx.sheet.getRange(Number(row), 1, 1, ctx.head.length).getValues()[0];
+    return { row: { row: Number(row), v: calRowValues(ctx, fresh) } };
+  });
+}
+// Adds a row right after the last row with content (the sheet keeps its own order and formatting).
+function calAdd(key, values, dry) {
+  return withLock(() => {
+    const ctx = calContext(key);
+    const core = ["posting", "type", "status", "script", "category", "editor"].map(k => ctx.idx[k]).filter(i => i >= 0);
+    let last = -1; ctx.body.forEach((r, j) => { if (core.some(i => r[i] !== "" && r[i] !== false)) last = j; });
+    const row = ctx.first + last + 1;
+    const writes = Object.keys(values || {}).filter(k => String(values[k] || "").trim()).map(k => ({ k, col: ctx.idx[k] + 1, value: calCellValue(ctx, k, values[k], values.editor) }));
+    if (!writes.length) throw new Error("Empty row");
+    if (dry) return { dry: true, row, writes: writes.map(w => ({ k: w.k, value: w.value instanceof Date ? Utilities.formatDate(w.value, ctx.tz, "yyyy-MM-dd") : w.value })) };
+    if (row > ctx.sheet.getMaxRows()) ctx.sheet.insertRowAfter(ctx.sheet.getMaxRows());
+    writes.forEach(w => ctx.sheet.getRange(row, w.col).setValue(w.value));
+    SpreadsheetApp.flush();
+    CacheService.getScriptCache().removeAll(["cal2_" + key, "payout1"]);
+    const fresh = ctx.sheet.getRange(row, 1, 1, ctx.head.length).getValues()[0];
+    return { row: { row, v: calRowValues(ctx, fresh) } };
+  });
+}
+
+// ── Editor payout ──
+// A video goes into the next payout when it has an editor, a "Date it was delivered" and an empty "Editor Paym.",
+// whatever month it belongs to. Marking as paid writes the payout date in "Editor Paym.". Counts only, never amounts.
+const AFTER_EDIT_EN = ["Edited", "Approved - RCS", "Change", "Approved", "Scheduled", "Posted", "Posted Trials"];
+function payoutData(refresh) {
+  const cache = CacheService.getScriptCache();
+  if (!refresh) { const hit = cache.get("payout1"); if (hit) return JSON.parse(hit); }
+  const items = [], skipped = [];
+  CLIENTS.forEach(client => {
+    let ctx; try { ctx = calContext(client.key); } catch (e) { skipped.push({ key: client.key, why: String(e.message || e) }); return; }
+    const need = ["editor", "delivered", "paid"].filter(k => ctx.idx[k] < 0);
+    if (need.length) { skipped.push({ key: client.key, why: "no " + need.map(k => CAL_COLS.find(c => c.k === k).label).join(", ") + " column" }); return; }
+    ctx.body.forEach((r, j) => {
+      const v = calRowValues(ctx, r);
+      if (!v.editor || v.status === "Canceled") return;
+      const recent = [v.posting, v.delivered, v.paid].some(d => /^\d{4}-/.test(d || "") && d >= "2026-08-01") || (!v.posting && !v.delivered);
+      if (!recent) return;
+      const state = v.paid ? "paid" : v.delivered ? "topay" : AFTER_EDIT_EN.indexOf(v.status) >= 0 ? "nodate" : "";
+      if (!state) return;
+      items.push({ key: client.key, row: ctx.first + j, state, editor: v.editor, title: (v.type || v.category || v.script || "").slice(0, 120),
+        posting: v.posting || "", delivered: v.delivered || "", paid: v.paid || "", status: v.status || "" });
+    });
+  });
+  const out = { items, skipped, at: Date.now() };
+  try { const txt = JSON.stringify(out); if (txt.length < 95000) cache.put("payout1", txt, 300); } catch (e) {}
+  return out;
+}
+// Marks videos as paid on `date`. Each item carries what the panel saw (editor, delivered); a row that changed is skipped.
+function payoutMark(items, date, dry) {
+  const m = String(date || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) throw new Error("Invalid payout date");
+  const when = new Date(+m[1], +m[2] - 1, +m[3]);
+  return withLock(() => {
+    const done = [], skipped = [], byKey = {};
+    (items || []).forEach(it => { (byKey[it.key] = byKey[it.key] || []).push(it); });
+    Object.keys(byKey).forEach(key => {
+      const ctx = calContext(key);
+      byKey[key].forEach(it => {
+        const j = Number(it.row) - ctx.first; const r = ctx.body[j];
+        if (!r) { skipped.push({ ...it, why: "row not found" }); return; }
+        const v = calRowValues(ctx, r);
+        if (v.paid) { skipped.push({ ...it, why: "already paid on " + v.paid }); return; }
+        if (v.editor !== it.editor || v.delivered !== it.delivered) { skipped.push({ ...it, why: "row changed in the sheet" }); return; }
+        if (!dry) ctx.sheet.getRange(Number(it.row), ctx.idx.paid + 1).setValue(when);
+        done.push({ key, row: Number(it.row) });
+      });
+    });
+    if (!dry) { SpreadsheetApp.flush(); CacheService.getScriptCache().removeAll(["payout1"].concat(Object.keys(byKey).map(k => "cal2_" + k))); }
+    return { dry: !!dry, done, skipped };
+  });
 }
 
 // ============================================================

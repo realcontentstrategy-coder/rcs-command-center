@@ -225,3 +225,19 @@ table.cal td.cal-text{min-width:140px;max-width:260px}
 .cal-raw{font-size:10px;margin-top:2px}
 tr.cal-closed td{color:var(--fg2)}
 .cal-long-body{white-space:pre-wrap;font-size:13px;line-height:1.5;max-height:60vh;overflow:auto}
+table.cal td.ed{cursor:text}
+table.cal td.ed:hover{background:rgba(9,105,218,.06)}
+table.cal td.saving{opacity:.45}
+tr.cal-flash td{background:rgba(26,127,55,.10)}
+.cal-in{font:inherit;font-size:12px;width:100%;min-width:120px;padding:3px 6px;border:1px solid var(--accent);border-radius:4px;background:var(--bg2);color:var(--fg)}
+.cal-msg{font-size:12px;min-height:16px;margin:-4px 0 6px;color:var(--green2)}
+.cal-msg.red{color:var(--red)}
+.cal-long-text{width:100%;font:inherit;font-size:13px;line-height:1.5;resize:vertical}
+.nr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nr-grid label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--fg2)}
+.nr-grid .nr-wide{grid-column:1/-1}
+.payout-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0 4px;padding:10px 12px;background:var(--bg3);border-radius:8px;font-size:13px}
+.payout-bar label{display:flex;gap:6px;align-items:center}
+.payout-hist{list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px;margin-top:6px}
+#payout-section .eq-h{margin-top:16px}
+.payout-done{background:rgba(26,127,55,.10);color:var(--green2);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:6px}

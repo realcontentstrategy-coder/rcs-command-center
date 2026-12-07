@@ -147,6 +147,7 @@
     } };
   }
 
+  const CALS = {}; const calOf = key => CALS[key] || (CALS[key] = fakeCalendar(key));   // kept in memory so edits stick until reload
   // Fake content calendar for the Calendar tab (same shape as readCalendar on the server)
   function fakeCalendar(key) {
     const ST = ['Idea', 'Need to create script', 'Script - for approval', 'To record', 'Recorded', 'To edit', 'Edited', 'Approved - RCS', 'Change', 'Approved', 'Scheduled', 'Posted', 'Posted Trials', 'Not posted', 'Canceled', 'Not approved - Re make'];
@@ -170,7 +171,9 @@
 
   const wait = ms => new Promise(res => setTimeout(res, SLOW ? ms * 8 : ms));
 
-  async function handle(action, p) {
+  // answers go through JSON like the real server, so the panel never shares objects with the fake data
+  async function handle(action, p) { const out = await handleRaw(action, p); return out && JSON.parse(JSON.stringify(out)); }
+  async function handleRaw(action, p) {
     if (!p.pw) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
     switch (action) {
@@ -191,7 +194,36 @@
         if (c.status && c.status !== 'done') cur.done_at = '';
         cur.updated = String(Date.now()); saveTasks(list); return { ok: true, task: cur };
       }
-      case 'calendar': await wait(500); return { ok: true, calendar: fakeCalendar(String(p.client || 'lakehouse')) };
+      case 'calendar': await wait(500); return { ok: true, calendar: calOf(String(p.client || 'lakehouse')) };
+      case 'cal_update': {
+        await wait(300); const c = calOf(String(p.client)); const r = c.rows.find(x => x.row === Number(p.row));
+        if (!r) return { ok: false, error: 'Row ' + p.row + ' not found' };
+        const fields = Object.keys(p.expect || {}).filter(k => String(r.v[k] ?? '') !== String(p.expect[k] ?? ''));
+        if (fields.length) return { ok: true, conflict: true, fields, row: { row: r.row, v: r.v } };
+        if (p.dry) return { ok: true, dry: true, writes: Object.keys(p.patch || {}).map(k => ({ k, value: p.patch[k] })) };
+        Object.assign(r.v, p.patch || {}); if (p.patch && p.patch.status != null) r.v.statusRaw = p.patch.status;
+        return { ok: true, row: { row: r.row, v: r.v } };
+      }
+      case 'cal_add': {
+        await wait(300); const c = calOf(String(p.client)); const row = Math.max(...c.rows.map(x => x.row)) + 1;
+        const v = { ...(p.values || {}) }; v.statusRaw = v.status || ''; c.rows.push({ row, v, l: {} }); return { ok: true, row: { row, v } };
+      }
+      case 'payout': {
+        await wait(400); const items = [];
+        ['lakehouse', 'onpod'].forEach(k => calOf(k).rows.forEach(r => {
+          const v = r.v; if (!v.editor) return;
+          const state = v.paid ? 'paid' : v.delivered ? 'topay' : ['Edited', 'Approved - RCS', 'Approved', 'Scheduled', 'Posted'].includes(v.status) ? 'nodate' : '';
+          if (state) items.push({ key: k, row: r.row, state, editor: v.editor, title: v.type, posting: v.posting, delivered: v.delivered, paid: v.paid, status: v.status });
+        }));
+        return { ok: true, payout: { items, skipped: [{ key: 'pritcf', why: '[test] no Editor column' }], at: Date.now() } };
+      }
+      case 'payout_mark': {
+        await wait(400); const done = [], skipped = [];
+        (p.items || []).forEach(it => { const r = calOf(it.key).rows.find(x => x.row === Number(it.row));
+          if (!r) skipped.push({ ...it, why: 'row not found' }); else if (r.v.paid) skipped.push({ ...it, why: 'already paid on ' + r.v.paid });
+          else { if (!p.dry) r.v.paid = p.date; done.push({ key: it.key, row: it.row }); } });
+        return { ok: true, dry: !!p.dry, done, skipped };
+      }
       case 'task_reorder': {
         await wait(150); const list = loadTasks(); const pos = {}; (p.ids || []).forEach((id, i) => { pos[String(id)] = i; });
         const c = p.patch ? clean(p.patch) : {};

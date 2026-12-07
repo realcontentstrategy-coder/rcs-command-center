@@ -57,6 +57,7 @@ function openEditorQueue(name){
       sec('To edit', 'Recorded or being edited. Lateness counts from the delivery date (or the posting date if there is none).', edit, editorBadge)
     + sec('To fill in on the sheet', 'The video is past editing, but "Date it was delivered" is empty.', fill, fillBadge)
     + sec('Already delivered', 'With RCS, the client, or scheduled. Not pending on the editor.', after, () => '');
+  if (!$('payout-section').hidden) return;   // Payout mode keeps its own screen
   $('editor-queue-section').hidden = false; $('editor-grid-section').hidden = true;
 }
-function closeEditorQueue(){ openEditor = null; $('editor-queue-section').hidden = true; $('editor-grid-section').hidden = false; }
+function closeEditorQueue(){ openEditor = null; $('editor-queue-section').hidden = true; $('editor-grid-section').hidden = !$('payout-section').hidden; }
