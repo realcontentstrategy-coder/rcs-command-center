@@ -135,7 +135,6 @@ function rowIssues(r){
   const recent = r._ns !== 'posted' || (r._date && daysFromToday(r._date) >= -30);
   if (srcOf(r._key)?.usesDelivered && recent && hasEditor(r) && AFTER_EDIT.includes(r._ns) && !r._delivered)
     out.push({k:'delivered', who: String(r.editor).trim(), t:`Preencher "data em que foi entregue" (${String(r.editor).trim()})`});
-  if (r._ns === 'posted' && !r._date) out.push({k:'posted-nodate', t:'Postado sem data de postagem'});
   if (r._ns === 'posted' && r._date && r._date > TODAY) out.push({k:'posted-future', t:'Marcado como postado, mas a data de postagem é futura'});
   return out;
 }
