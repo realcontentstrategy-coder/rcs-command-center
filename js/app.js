@@ -29,6 +29,7 @@ $('nav-tabs').addEventListener('click', e => {
   $('view-' + b.dataset.view).classList.add('active'); b.classList.add('active'); closePop();
   document.querySelectorAll('#view-' + b.dataset.view + ' .tl').forEach(drawTimeline);
   if (b.dataset.view === 'calendar' && !CAL.data[CAL.key]) loadCalendar(false);
+  if (b.dataset.view === 'production') openBoard();
 });
 document.addEventListener('click', e => {
   if (onTimelineClick(e)) return;

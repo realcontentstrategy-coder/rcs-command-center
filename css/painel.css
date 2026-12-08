@@ -260,3 +260,22 @@ table.cal-sheet .cal-in{height:26px;border:2px solid #1a73e8;border-radius:0;bac
 .payout-hist{list-style:none;display:flex;flex-direction:column;gap:4px;font-size:13px;margin-top:6px}
 #payout-section .eq-h{margin-top:16px}
 .payout-done{background:rgba(26,127,55,.10);color:var(--green2);border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:6px}
+
+/* Production board: one card per content row, one column per status (colours of the sheet chips) */
+.prod-board{display:flex;gap:10px;overflow-x:auto;align-items:flex-start;padding-bottom:10px}
+.prod-col{flex:0 0 220px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;max-height:calc(100vh - 230px)}
+.prod-col.drop-zone{outline:2px dashed var(--accent);outline-offset:-2px}
+.prod-col-h{display:flex;justify-content:space-between;gap:6px;padding:7px 10px;font-size:12px;font-weight:600;border-radius:7px 7px 0 0}
+.prod-col-h b{font-weight:700}
+.prod-cards{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:70px}
+.prod-card{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:7px 9px;cursor:grab;font-size:12px;display:flex;flex-direction:column;gap:4px}
+.prod-card:hover{border-color:var(--accent)}
+.prod-card.late{border-left:3px solid var(--red)}
+.prod-card.dragging,.prod-card.saving{opacity:.45}
+.prod-title{font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.prod-meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.prod-meta .chip.pill{height:18px;font-size:11px;padding:0 8px;margin:0}
+.prod-client{font-size:11px;color:var(--fg2);font-weight:600}
+.prod-due{font-size:11px;color:var(--fg2)}
+.prod-due.late{color:var(--red);font-weight:600}
+.prod-empty{font-size:11px;color:var(--fg3);text-align:center;padding:6px 0}

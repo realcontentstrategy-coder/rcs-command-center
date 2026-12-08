@@ -75,7 +75,7 @@ function renderCalendar(){
     const key = m[1] + m[2]; if (key === lastMonth) return ''; const first = lastMonth === null; lastMonth = key;
     return first ? '' : `<tr class="cal-sep"><td class="cal-sticky"></td><td colspan="${d.cols.length}"><span>${new Date(+m[1], +m[2] - 1, 1).toLocaleDateString('en-US', {month:'long', year:'numeric'})}</span></td></tr>`;
   };
-  const body = rows.map(r => sep(r) + `<tr class="${CAL.flash === r.row ? 'cal-flash' : ''}" data-row="${r.row}"><td class="cal-sticky"><a href="${esc(sheetUrl(r.row))}" target="_blank" rel="noopener" title="Open this row in the sheet">${r.row}</a></td>${d.cols.map(c => `<td class="cal-${c.type} cal-k-${c.k} ed${CAL.saving === r.row + c.k ? ' saving' : ''}" data-k="${c.k}" title="Click to edit">${calCell(c, r)}</td>`).join('')}</tr>`).join('');
+  const body = rows.map(r => sep(r) + `<tr class="${CAL.flash === r.row ? 'cal-flash' : ''}" data-row="${r.row}"><td class="cal-sticky"><a href="${esc(sheetUrl(r.row))}" target="_blank" rel="noopener" title="Open this row in the sheet">${r.row}</a></td>${d.cols.map(c => `<td class="cal-${c.type} cal-k-${c.k} ed${CAL.saving === CAL.key + r.row + c.k ? ' saving' : ''}" data-k="${c.k}" title="Click to edit">${calCell(c, r)}</td>`).join('')}</tr>`).join('');
   $('cal-table').innerHTML = `<div class="cal-wrap"><table class="cal cal-sheet" style="width:${tableW}px">${head}<tbody>${body || `<tr><td colspan="${d.cols.length + 1}" class="faint" style="padding:16px">No rows with these filters</td></tr>`}</tbody></table></div>`;
   const when = new Date(d.at).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
   $('cal-meta').innerHTML = `${rows.length} of ${d.rows.length} rows · from Aug 1 plus open backlog · tab “${esc(d.tab)}” · read at ${when}` +
@@ -119,20 +119,21 @@ async function saveLong(){
 }
 
 // ── Editing ──
-function calMsg(t, bad){ $('cal-msg').textContent = t || ''; $('cal-msg').className = 'cal-msg' + (bad ? ' red' : ''); if (t && !bad) setTimeout(() => { if ($('cal-msg').textContent === t) $('cal-msg').textContent = ''; }, 4000); }
+function calMsg(t, bad){ ['cal-msg', 'prod-msg'].forEach(id => { const el = $(id); if (!el) return; el.textContent = t || ''; el.className = 'cal-msg' + (bad ? ' red' : ''); if (t && !bad) setTimeout(() => { if (el.textContent === t) el.textContent = ''; }, 4000); }); }
 // Writes one cell. Returns true when saved.
-async function saveCell(row, k, value){
-  const d = CAL.data[CAL.key], key = CAL.key; const r = d.rows.find(x => x.row === row); if (!r || !PW) return false;
+// key: the client (defaults to the one open in Calendar; the Production board passes its own)
+async function saveCell(row, k, value, key = CAL.key){
+  const d = CAL.data[key]; const r = d && d.rows.find(x => x.row === row); if (!r || !PW) return false;
   const old = r.v[k] || ''; if (String(value) === String(old)) return true;
   const expect = {[k]: old}; ['type', 'posting'].forEach(x => { if (x !== k && r.v[x] != null) expect[x] = r.v[x]; });
-  CAL.saving = row + k; renderCalendar();
+  CAL.saving = key + row + k; renderCalendar(); if (typeof renderBoard === 'function') renderBoard();
   try {
     const j = await api('cal_update', {client: key, row, patch: {[k]: value}, expect}, true);
     if (j.conflict) { Object.assign(r.v, j.row.v); calMsg(`Row ${row} changed in the sheet (${j.fields.join(', ')}). It was reloaded, nothing was written.`, true); return false; }
     Object.assign(r.v, j.row.v); if (CAL_STAGE_LINK.has(k)) { const u = safeUrl(value); if (u) r.l[k] = u; else delete r.l[k]; }
     CAL.flash = row; calMsg(`Saved row ${row} in the sheet.`); return true;
   } catch (err) { calMsg(`Couldn't save row ${row}: ${err.message || err.code || 'error'}`, true); return false; }
-  finally { CAL.saving = null; if (CAL.key === key) renderCalendar(); setTimeout(() => { if (CAL.flash === row) { CAL.flash = null; } }, 1500); }
+  finally { CAL.saving = null; if (CAL.key === key) renderCalendar(); if (typeof renderBoard === 'function') renderBoard(); setTimeout(() => { if (CAL.flash === row) { CAL.flash = null; } }, 1500); }
 }
 const CAL_STAGE_LINK = new Set(['raw', 'edited', 'ig', 'freebieLink']);
 function editCell(td){

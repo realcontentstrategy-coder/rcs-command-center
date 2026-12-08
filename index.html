@@ -8,7 +8,7 @@
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/painel.css?v=21">
+<link rel="stylesheet" href="css/painel.css?v=22">
 </head>
 <body>
 
@@ -20,6 +20,7 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
       <button class="nav-tab active" data-view="overview">Overview</button>
       <button class="nav-tab" data-view="timeline">Timeline</button>
       <button class="nav-tab" data-view="calendar">Calendar</button>
+      <button class="nav-tab" data-view="production">Production</button>
       <button class="nav-tab" data-view="tasks">Tasks</button>
       <button class="nav-tab" data-view="queue">Queue</button>
       <button class="nav-tab" data-view="editors">Editors</button>
@@ -59,6 +60,18 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
     </div>
     <div class="cal-msg" id="cal-msg" aria-live="polite"></div>
     <div id="cal-table"></div>
+  </div>
+
+  <div class="view" id="view-production">
+    <div class="section-head"><h2>Production board</h2><span class="muted" style="font-size:11px" id="prod-meta"></span></div>
+    <div class="queue-filters">
+      <select class="filter-select cal-client" id="prod-client" aria-label="Client"></select>
+      <select class="filter-select" id="prod-person" aria-label="Person"></select>
+      <input class="filter-search" id="prod-search" type="search" placeholder="Search title, editor, script…">
+      <button class="btn-sm" id="prod-refresh" type="button">Reload</button>
+    </div>
+    <div class="cal-msg" id="prod-msg" aria-live="polite"></div>
+    <div id="prod-board"></div>
   </div>
 
   <div class="view" id="view-tasks">
@@ -165,16 +178,17 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
-<script src="js/config.js?v=21"></script>
-<script src="js/api.js?v=21"></script>
-<script src="js/montagem.js?v=21"></script>
-<script src="js/visao-geral.js?v=21"></script>
-<script src="js/linha-do-tempo.js?v=21"></script>
-<script src="js/fila-editores.js?v=21"></script>
-<script src="js/atividades.js?v=21"></script>
-<script src="js/calendar.js?v=21"></script>
-<script src="js/payout.js?v=21"></script>
-<script src="js/ia.js?v=21"></script>
-<script src="js/app.js?v=21"></script>
+<script src="js/config.js?v=22"></script>
+<script src="js/api.js?v=22"></script>
+<script src="js/montagem.js?v=22"></script>
+<script src="js/visao-geral.js?v=22"></script>
+<script src="js/linha-do-tempo.js?v=22"></script>
+<script src="js/fila-editores.js?v=22"></script>
+<script src="js/atividades.js?v=22"></script>
+<script src="js/calendar.js?v=22"></script>
+<script src="js/producao.js?v=22"></script>
+<script src="js/payout.js?v=22"></script>
+<script src="js/ia.js?v=22"></script>
+<script src="js/app.js?v=22"></script>
 </body>
 </html>
