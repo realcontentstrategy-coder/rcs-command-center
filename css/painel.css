@@ -224,6 +224,10 @@ table.cal-sheet thead .cal-sticky{z-index:4;background:#f8f9fa!important;border-
 table.cal-sheet td.cal-sticky a{color:#5f6368;text-decoration:none;display:block;line-height:28px}
 table.cal-sheet td.cal-sticky a:hover{color:#1a73e8}
 table.cal-sheet td.cal-date{text-align:right}
+table.cal-sheet td.cal-k-posting{position:sticky;left:42px;z-index:1;background:#fff;border-right:1px solid #c7c7c7}
+table.cal-sheet thead th.cal-k-posting{left:42px;z-index:4}
+table.cal-sheet tr.cal-sep td{height:22px;background:#134f5c;border-bottom:1px solid #134f5c;color:#d9ead3;font-size:11px;font-weight:600;letter-spacing:.3px;overflow:visible}
+table.cal-sheet tr.cal-sep td span{position:sticky;left:52px}
 table.cal-sheet td.cal-status{padding:0}
 table.cal-sheet td.cal-list{padding:0 4px}
 table.cal-sheet thead th.cal-date{text-align:center}

@@ -67,7 +67,15 @@ function renderCalendar(){
   const tableW = 42 + d.cols.reduce((n, c) => n + colW(c), 0);
   const head = cols + `<thead><tr class="cal-banner"><th class="cal-sticky"></th><th colspan="${d.cols.length}"><div class="cal-banner-in"><span class="cal-banner-title">Content Calendar</span><span class="cal-banner-client">${esc(src.name)}</span></div></th></tr>
     <tr class="cal-head"><th class="cal-sticky" data-sort="row" title="Sheet row · sort">${arrow('row') || ''}</th>${d.cols.map(c => `<th data-sort="${c.k}" class="cal-${c.type} cal-k-${c.k}" title="Sort by ${esc(c.label)}">${esc(c.label)}${arrow(c.k)}</th>`).join('')}</tr></thead>`;
-  const body = rows.map(r => `<tr class="${CAL.flash === r.row ? 'cal-flash' : ''}" data-row="${r.row}"><td class="cal-sticky"><a href="${esc(sheetUrl(r.row))}" target="_blank" rel="noopener" title="Open this row in the sheet">${r.row}</a></td>${d.cols.map(c => `<td class="cal-${c.type} cal-k-${c.k} ed${CAL.saving === r.row + c.k ? ' saving' : ''}" data-k="${c.k}" title="Click to edit">${calCell(c, r)}</td>`).join('')}</tr>`).join('');
+  // dark separator between months, like the team's sheets (only when the order is the sheet's or by posting date)
+  let lastMonth = null;
+  const sep = r => {
+    if (!['row', 'posting'].includes(CAL.sort.k)) return '';
+    const m = /^(\d{4})-(\d{2})/.exec(r.v.posting || ''); if (!m) return '';
+    const key = m[1] + m[2]; if (key === lastMonth) return ''; const first = lastMonth === null; lastMonth = key;
+    return first ? '' : `<tr class="cal-sep"><td class="cal-sticky"></td><td colspan="${d.cols.length}"><span>${new Date(+m[1], +m[2] - 1, 1).toLocaleDateString('en-US', {month:'long', year:'numeric'})}</span></td></tr>`;
+  };
+  const body = rows.map(r => sep(r) + `<tr class="${CAL.flash === r.row ? 'cal-flash' : ''}" data-row="${r.row}"><td class="cal-sticky"><a href="${esc(sheetUrl(r.row))}" target="_blank" rel="noopener" title="Open this row in the sheet">${r.row}</a></td>${d.cols.map(c => `<td class="cal-${c.type} cal-k-${c.k} ed${CAL.saving === r.row + c.k ? ' saving' : ''}" data-k="${c.k}" title="Click to edit">${calCell(c, r)}</td>`).join('')}</tr>`).join('');
   $('cal-table').innerHTML = `<div class="cal-wrap"><table class="cal cal-sheet" style="width:${tableW}px">${head}<tbody>${body || `<tr><td colspan="${d.cols.length + 1}" class="faint" style="padding:16px">No rows with these filters</td></tr>`}</tbody></table></div>`;
   const when = new Date(d.at).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
   $('cal-meta').innerHTML = `${rows.length} of ${d.rows.length} rows · from Aug 1 plus open backlog · tab “${esc(d.tab)}” · read at ${when}` +
