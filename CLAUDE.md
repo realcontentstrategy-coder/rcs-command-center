@@ -5,6 +5,7 @@ Painel de gestão da agência RCS (Real Content Strategy) para a equipe: visão 
 ## Onde paramos (atualize a cada entrega)
 - 2026-12-07: Calendar etapa 2 (edição na planilha) e Payout no ar. Servidor dividido em arquivos (ver mapa abaixo).
 - 2026-12-08: Calendar com o visual da planilha (faixa verde "Content Calendar", cabeçalho amarelo, grade, datas dd/mm/aaaa, status e listas como chips do Google Sheets, Posting Date fixa na rolagem lateral, faixa azul-petróleo entre meses; cores em `STATUS_CHIP`/`EDITOR_CHIP` no `calendar.js`). Cores das etapas no painel todo = cores da planilha (Posted verde).
+- 2026-12-08: backlog do DZAP caiu de 633 para 67 (caixas de seleção vazias + linhas ocultas). Canceled já ficava fora. "Não postado" ainda conta como postado (melhoria aberta para o time decidir).
 - 2026-12-08: aba **Production** (`js/producao.js`): kanban do conteúdo, pedido na reunião de 07/12 (`docs/reuniao-2026-12-07.md`). Próximos itens dessa reunião: tirar Canceled da linha do tempo/backlog; investigar backlog enorme do DZAP; conferir a pasta padrão Documentos › Scripts Docs.
 - Próximo: etapa 3 (base do painel vira fonte, planilhas viram backup). **Bloqueada** até saber como funciona a automação de e-mail marketing (onde roda, quais colunas/status lê).
 - Adiado: padronizar status nas planilhas em português (risco para a automação de e-mail).
@@ -62,6 +63,7 @@ Mapa dos arquivos:
   - `delivery` = prazo de entrega do editor ("Delivery Date"); `delivered` = data em que entregou de fato ("Date it was delivered"). `hasDelivered` diz se a planilha tem essa coluna.
 - `readScriptDocs`: pasta cujo nome tem "script" **na mesma pasta da planilha do cliente** (ex.: "Script Docs"); lê até 20 Google Docs e devolve as linhas `Script N: título` com as marcas (✅ ☑️ ➡️) como estão, sem interpretar. Vai em `clients[].scripts`; erro de leitura não derruba os dados.
   - Os documentos são lotes do mês com vários roteiros (ex.: `RCS_Scripts_OnPod_October_2026_EN`). Em 06/12/2026 só Lakehouse (vazia), Miguel e OnPod tinham a pasta ao lado da planilha.
+- Linhas sem data que o time ocultou na planilha ficam fora do backlog, do Calendar e do Production (`hiddenRowsOf`, serviço avançado **Sheets v4** no `appsscript.json`: uma chamada por planilha; `isRowHiddenByUser` linha a linha levava minutos). Células de caixa de seleção (true/false) não contam como conteúdo (a coluna de título do DZAP é uma caixa).
 - Escopos explícitos no `appsscript.json`: planilhas, chamadas externas e **Drive só leitura**. Escopo novo exige o Leo rodar `autorizarLeituraDoDrive` no editor antes do `clasp deploy` (a implantação fica na versão antiga até lá). `clasp push --force` quando o manifesto muda.
 - Status → categoria pelo **Mapa de Status**; status novo é classificado por `claude-haiku-5-5`. Categorias: ideia, roteiro, a_gravar, filmado, em_edicao, revisao_interna, aguardando_cliente, aprovado, agendado, postado, outros.
 - Aba de tarefas: `id, text, owner, client, due, status, created, meeting, done_at, updated`.

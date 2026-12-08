@@ -38,6 +38,18 @@ function getDataV3(refresh) {
   return out;
 }
 
+// Which rows the team hid in the tab (hidden by hand, not by a filter): one call to the Sheets advanced service
+// (appsscript.json). Asking isRowHiddenByUser row by row took minutes on DZAP. If the call fails, nothing counts as hidden.
+function hiddenRowsOf(spreadsheetId, sheet) {
+  try {
+    const r = Sheets.Spreadsheets.get(spreadsheetId, { ranges: ["'" + sheet.getName().replace(/'/g, "''") + "'!A1:A" + sheet.getMaxRows()],
+      fields: "sheets(data(startRow,rowMetadata(hiddenByUser)))" });
+    const set = {};
+    (((r.sheets || [])[0] || {}).data || []).forEach(b => (b.rowMetadata || []).forEach((m, k) => { if (m.hiddenByUser) set[(b.startRow || 0) + k + 1] = true; }));
+    return row => !!set[row];
+  } catch (e) { console.log("hiddenRowsOf: " + e.message); return () => false; }
+}
+
 function readClientRowsV3(client) {
   const ss = SpreadsheetApp.openById(client.spreadsheetId);
   const tz = ss.getSpreadsheetTimeZone();
@@ -80,13 +92,14 @@ function readClientRowsV3(client) {
   const txt = (row, c) => c >= 0 && typeof row[c] !== "boolean" ? String(row[c] == null ? "" : row[c]).trim() : "";
   const rows = [];
   let hiddenSkipped = 0;
+  const hidden = hiddenRowsOf(client.spreadsheetId, sheet);
   for (let i = h + 1; i < data.length; i++) {
     const r = data[i], j = i - h - 1;
     const statusRaw = txt(r, col.status);
     const title = txt(r, col.title) || txt(r, col.script).slice(0, 120);
     if (!statusRaw && !title) continue;
     // undated rows the team hid in the sheet (old history) stay out of the backlog
-    if (col.date >= 0 && !fmt(r[col.date]) && sheet.isRowHiddenByUser(i + 1)) { hiddenSkipped++; continue; }
+    if (col.date >= 0 && !fmt(r[col.date]) && hidden(i + 1)) { hiddenSkipped++; continue; }
     rows.push({
       row: i + 1, date: col.date >= 0 ? fmt(r[col.date]) : "", delivery: col.delivery >= 0 ? fmt(r[col.delivery]) : "",
       delivered: col.delivered >= 0 ? fmt(r[col.delivered]) : "",

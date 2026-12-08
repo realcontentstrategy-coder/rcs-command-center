@@ -87,3 +87,4 @@ function setupV3() {
   Logger.log("Clientes lidos: " + d.clients.map(c => c.name + "=" + c.rows.length + (c.error ? " (" + c.error + ")" : "")).join(", "));
 }
 
+

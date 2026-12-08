@@ -95,6 +95,7 @@ function readCalendar(key, refresh) {
     });
   });
   const rows = [];
+  let hidden = null;   // looked up only if there is an undated row to check
   body.forEach((r, j) => {
     const v = calRowValues(ctx, r), l = {};
     if (!Object.keys(v).some(k => k !== "statusRaw" && v[k])) return;
@@ -104,7 +105,7 @@ function readCalendar(key, refresh) {
     // no posting date: keep only the active backlog (old posted/canceled rows and rows without status stay out)
     if (!pd && (!v.status || CAL_CLOSED.indexOf(v.status) >= 0)) return;
     // undated rows the team hid in the sheet (old history) stay out, same as the timeline backlog
-    if (!pd && sheet.isRowHiddenByUser(h + 2 + j)) return;
+    if (!pd && (hidden || (hidden = hiddenRowsOf(ctx.ss.getId(), sheet)))(h + 2 + j)) return;
     rows.push({ row: h + 2 + j, v, l });
   });
   const out = { key, tab: sheet.getName(), gid: sheet.getSheetId(), url: ctx.ss.getUrl(), since: "2026-08-01",
