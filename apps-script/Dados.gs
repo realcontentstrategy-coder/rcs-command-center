@@ -28,7 +28,7 @@ function getDataV3(refresh) {
     x.r.rows.forEach(p => { const m = statusMap[statusKey(p.statusRaw)]; p.status = p.statusRaw ? (m ? m.categoria : ruleCategory(p.statusRaw)) : ""; });
     let scripts;
     try { scripts = readScriptDocs(x.c.spreadsheetId); } catch (e) { scripts = { folder: null, docs: [], error: e.message }; }
-    return { key: x.c.key, name: x.c.name, spreadsheetId: x.c.spreadsheetId, sheetName: x.r.sheetName, gid: x.r.gid, hasDelivered: !!x.r.hasDelivered, rows: x.r.rows, scripts, error: null };
+    return { key: x.c.key, name: x.c.name, spreadsheetId: x.c.spreadsheetId, sheetName: x.r.sheetName, gid: x.r.gid, hasDelivered: !!x.r.hasDelivered, hiddenSkipped: x.r.hiddenSkipped || 0, rows: x.r.rows, scripts, error: null };
   });
   const out = { at: new Date().toISOString(), categories: CATEGORIES, statusMapUrl: getMapSpreadsheet().getUrl(), clients };
   const str = JSON.stringify(out);
@@ -76,13 +76,17 @@ function readClientRowsV3(client) {
     });
   });
   const fmt = v => { const d = parseDate(v); return d ? Utilities.formatDate(d, tz, "yyyy-MM-dd") : ""; };
-  const txt = (row, c) => c >= 0 ? String(row[c] == null ? "" : row[c]).trim() : "";
+  // checkbox cells come as true/false: they are not content (DZAP's title column is a checkbox, which made 489 empty rows look filled)
+  const txt = (row, c) => c >= 0 && typeof row[c] !== "boolean" ? String(row[c] == null ? "" : row[c]).trim() : "";
   const rows = [];
+  let hiddenSkipped = 0;
   for (let i = h + 1; i < data.length; i++) {
     const r = data[i], j = i - h - 1;
     const statusRaw = txt(r, col.status);
     const title = txt(r, col.title) || txt(r, col.script).slice(0, 120);
     if (!statusRaw && !title) continue;
+    // undated rows the team hid in the sheet (old history) stay out of the backlog
+    if (col.date >= 0 && !fmt(r[col.date]) && sheet.isRowHiddenByUser(i + 1)) { hiddenSkipped++; continue; }
     rows.push({
       row: i + 1, date: col.date >= 0 ? fmt(r[col.date]) : "", delivery: col.delivery >= 0 ? fmt(r[col.delivery]) : "",
       delivered: col.delivered >= 0 ? fmt(r[col.delivered]) : "",
@@ -90,7 +94,7 @@ function readClientRowsV3(client) {
       raw: txt(r, col.raw).slice(0, 80), rawLink: links.raw ? links.raw[j] : "", editedLink: links.edited ? links.edited[j] : "", igLink: links.ig ? links.ig[j] : ""
     });
   }
-  return { sheetName: sheet.getName(), gid: sheet.getSheetId(), hasDelivered: col.delivered >= 0, rows };
+  return { sheetName: sheet.getName(), gid: sheet.getSheetId(), hasDelivered: col.delivered >= 0, hiddenSkipped, rows };
 }
 
 // ============================================================
