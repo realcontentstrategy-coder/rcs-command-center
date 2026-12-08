@@ -75,6 +75,7 @@ function handle(action, p, pw) {
       case "data": return { ok: true, data: getDataV3(p.refresh === "1" || p.refresh === true), tasks: listTasks(), ai: latestAI() };
       case "tasks": return { ok: true, tasks: listTasks(), ai: latestAI() };
       case "task_add": return { ok: true, task: addTask(p.task || {}) };
+      case "task_ensure": return { ok: true, ...ensureTask(p.task || {}, p.match, p.quietDays) };
       case "task_update": return { ok: true, task: updateTask(p.id, p.patch || {}) };
       case "task_delete": deleteTask(p.id); return { ok: true };
       case "calendar": return { ok: true, calendar: readCalendar(p.client || "", p.refresh === true || p.refresh === "1") };

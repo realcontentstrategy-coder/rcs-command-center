@@ -46,14 +46,26 @@ function withLock(fn) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { return fn(); } finally { lock.releaseLock(); }
 }
-function addTask(t) {
+function addTask(t) { return withLock(() => appendTask(t)); }
+// call inside withLock. area/start were missing here, so cards added in the panel lost their area.
+function appendTask(t) {
+  const c = cleanTask(t); const now = String(Date.now());
+  const task = { id: "t" + now + Math.floor(Math.random() * 1000), text: c.text || "", owner: c.owner || "", client: c.client || "", due: c.due || "",
+    status: c.status || "todo", created: now, meeting: c.meeting || "", done_at: "", updated: now, kind: c.kind || "", desc: c.desc || "", prio: c.prio || "",
+    area: c.area || "", start: c.start || "" };
+  if (!task.text) throw new Error("Task without text");
+  const sh = taskSheet(); sh.getRange(sh.getLastRow() + 1, 1, 1, TASK_COLS.length).setNumberFormat("@").setValues([TASK_COLS.map(k => task[k])]);
+  return task;
+}
+// Automatic task (e.g. "Scripts ahead under 2 weeks"): adds it only if the same client has no open task whose text starts
+// with `match`, nor one closed in the last `quietDays` days. Under the lock, so two people opening the panel don't duplicate it.
+function ensureTask(t, match, quietDays) {
   return withLock(() => {
-    const c = cleanTask(t); const now = String(Date.now());
-    const task = { id: "t" + now + Math.floor(Math.random() * 1000), text: c.text || "", owner: c.owner || "", client: c.client || "", due: c.due || "",
-      status: c.status || "todo", created: now, meeting: c.meeting || "", done_at: "", updated: now, kind: c.kind || "", desc: c.desc || "", prio: c.prio || "" };
-    if (!task.text) throw new Error("Task without text");
-    const sh = taskSheet(); sh.getRange(sh.getLastRow() + 1, 1, 1, TASK_COLS.length).setNumberFormat("@").setValues([TASK_COLS.map(k => task[k])]);
-    return task;
+    const m = String(match || "").trim(); if (!m) throw new Error("ensure without match");
+    const since = Date.now() - (Number(quietDays) || 0) * 86400000;
+    const hit = listTasks().find(x => x.client === String(t.client || "") && String(x.text).indexOf(m) === 0 &&
+      (x.status !== "done" || Number(x.done_at) > since));
+    return hit ? { task: hit, existed: true } : { task: appendTask(t), existed: false };
   });
 }
 function findTaskRow(sh, id) {
@@ -99,7 +111,7 @@ function importTasks(tasks) {
   return withLock(() => {
     const sh = taskSheet(); const existing = listTasks().map(t => t.id);
     const rows = tasks.filter(t => t && t.id && existing.indexOf(String(t.id)) < 0).map(t => {
-      const c = cleanTask(t); return [String(t.id), c.text || "", c.owner || "", c.client || "", c.due || "", c.status || "todo", String(t.created || Date.now()), c.meeting || "", String(t.done_at || ""), String(Date.now()), c.kind || "", c.desc || "", c.prio || ""];
+      const c = cleanTask(t); return [String(t.id), c.text || "", c.owner || "", c.client || "", c.due || "", c.status || "todo", String(t.created || Date.now()), c.meeting || "", String(t.done_at || ""), String(Date.now()), c.kind || "", c.desc || "", c.prio || "", c.area || "", c.start || ""];
     });
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, TASK_COLS.length).setNumberFormat("@").setValues(rows);
     return rows.length;

@@ -8,8 +8,9 @@ Painel de gestão da agência RCS (Real Content Strategy) para a equipe: visão 
 - 2026-12-08: backlog do DZAP caiu de 633 para 67 (caixas de seleção vazias + linhas ocultas). Canceled já ficava fora. "Não postado" ainda conta como postado (melhoria aberta para o time decidir).
 - 2026-12-08 (2): aba **Board** junta Tasks, Production e Timeline (Gantt). Tarefas no visual do Production, com `area` (Production, Clients, Process & tech, Sales & marketing, Admin & finance; melhorias antigas = Process & tech) e `start`; a seção separada de melhorias saiu. Chave "Production" por pessoa mostra os cartões de produção dela (`PROD_OWNER` em `producao.js`, confirmado pelo Leo em 2026-12-08: gerente de contas em Idea, Need script, Approved RCS, Approved, Scheduled; Let em Script approval, To record, Edited; editor em Recorded, To edit, Change). Janela do conteúdo (`js/cartao.js`) abre pelo cartão do Production, pelo losango do Gantt e pelo número da linha no Calendar; tem inserir linha acima/abaixo e mover para cima/baixo (`cal_insert`, `cal_move`).
 - 2026-12-08: aba **Production** (`js/producao.js`): kanban do conteúdo, pedido na reunião de 07/12 (`docs/reuniao-2026-12-07.md`). Próximos itens dessa reunião: tirar Canceled da linha do tempo/backlog; investigar backlog enorme do DZAP; conferir a pasta padrão Documentos › Scripts Docs.
-- Próximo: etapa 3 (base do painel vira fonte, planilhas viram backup). **Bloqueada** até saber como funciona a automação de e-mail marketing (onde roda, quais colunas/status lê).
-- Adiado: padronizar status nas planilhas em português (risco para a automação de e-mail).
+- 2026-12-08 (4): **passo 1 feito** — coluna "Scripts ahead" na Overview (`contentAhead` em `visao-geral.js`): semanas de vídeo com data de hoje em diante = vídeos ÷ ritmo (meta do contrato por 30 dias; sem meta, postados nas últimas 4 semanas), em três níveis (planejado, com roteiro, pronto). Abaixo de 2 semanas com roteiro: faixa vermelha e tarefa automática para a gestora (`task_ensure` no servidor: não duplica se houver uma aberta ou fechada há menos de 3 dias; só clientes com meta). `addTask` agora grava `area`/`start` (antes perdia). Próximo: passo 2.
+- 2026-12-08 (3): plano do centro de comando aprovado (seção "Roadmap" abaixo; página local `docs/command-center-plano.html`, **não commitar**: o Pages publicaria). Próximo: passo 1.
+- Automação de e-mail marketing está fora de uso (newsletter a partir dos roteiros = backlog do portal); etapa 3 não está mais bloqueada por ela.
 - Aguardando OK do Leo: histórico de adiamentos, botões +1 dia/+1 semana e backlog de ideias nas Atividades.
 
 ## Economia de tokens (como trabalhar aqui)
@@ -93,8 +94,27 @@ Mapa dos arquivos:
 - IA: `aiInput()` pede JSON `{resumo, pessoas:[{pessoa, itens:[{t,d}]}], clientes:[{cliente, situacao, t, d}], alertas:[{t,d}]}`. Texto curto, detalhes no hover.
 
 ## Equipe
-- Gerente de contas Mony: DZAP, MB Tax, We Wrap It, Pri TCF.
-- Gerente de contas Flávia: Miguel, Lakehouse, OnPod.
+- Administradores: Leo e Letícia (uma senha de administrador compartilhada, que eles colocam).
+- Gerente de contas e de conteúdo Mony: MB Tax (mensal), We Wrap It, Pri TCF (reta final, encerrando), DZAP (não continua: sai do painel).
+- Gerente de contas e de conteúdo Flávia: The Agent Miguel, Lakehouse, OnPod.
+- Hoje fixo no código (`CLIENTS`/`SOURCES`); vira cadastro dinâmico no passo 3.
+
+## Roadmap do centro de comando (aprovado em 2026-12-08)
+Uma sessão por passo, publicado e testado. Base: `docs/jornada-do-cliente.md`, `docs/reuniao-2026-12-07.md`.
+Linha de transição com o GoHighLevel: **contrato assinado**. Antes (anúncios/Meta, funil, contrato, invoice, contratação de staff, acesso às redes) = GHL; depois (produção, ciclos) = painel. Eventos GHL→painel: contrato assinado, pagamento recebido (só data), pessoa contratada. Painel→GHL: ciclo concluído, marcos.
+Fase A (planilhas + painel):
+1. Conteúdo à frente por cliente: semanas planejadas/com roteiro/prontas na Overview; alerta < 2 semanas + tarefa para a gestora do cliente.
+2. Área do administrador: senha própria (Leo e Letícia) que libera payout e contratos no servidor; seletor "ver como" gestora / editor / cliente.
+3. Cadastro de pessoas: papel, clientes de cada uma, apelidos nas planilhas (junta "Daniel"/"Marques Daniel"). Nunca remuneração fora do admin.
+4. Cadastro de contratos (admin, sem valores): dia zero, lote ou mensal, tamanho do ciclo, duração, quem posta (RCS direto, cliente, GHL), encerramento.
+5. Status novos nos dropdowns das planilhas: **Cancelled - sold** (conta no ciclo) e **Cancelled - lost** (não conta), com simulação antes de gravar. "Not posted"/"Cancelled" antigos ficam sinalizados para reclassificar (tarefa da Mony para a MB Tax já criada).
+6. Fila de aprovações com dias parado (Edited, Approved - RCS; Change ganha prazo).
+7. Checklist de fim de ciclo: lote completo → relatório enviado → invoice emitida → pago (só datas).
+8. Onboarding: pasta padrão, formulário, acesso às redes (GHL), quem posta, Bible, Scripts Docs.
+Fase B: 9. relatório de fim de ciclo automático com métricas do GHL; 10. eventos GHL (contrato assinado, ciclo concluído), prioridade baixa.
+Fase C (com o Neri): 11. login individual e telas por papel; 12. portal do cliente v1 = linha do tempo de produção (+ aprovações, relatório; newsletter depois); 13. etapa 3 (dados no painel, planilhas viram backup).
+Futuro a avaliar: acesso direto ao Meta Business do cliente (postar com mais qualidade que pelo GHL, métricas diretas); talvez pedir já no onboarding.
+Perguntas ainda abertas (só GHL, podem esperar): pipelines/estágios, aviso de pagamento, eventos para a Meta, dados de staff, tipo de login.
 
 ## Como publicar
 - Normal: `sh scripts/publicar.sh "mensagem"` faz tudo abaixo.

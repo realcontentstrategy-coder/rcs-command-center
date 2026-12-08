@@ -66,6 +66,62 @@ function clientStats(s){
   const why = [overdue.length && `${overdue.length} late`, behind > 0 && `${behind} behind plan in the cycle`, payDelay > 0 && `payment ${payDelay} days later than planned`, blocked.length && `${blocked.length} without raw footage`].filter(Boolean).join(' · ');
   return {scriptsOut, issues, all, rows, overdue, next7, blocked, noEd, toApprove, withClient, backlog, month, postedMonth, cy, cm, expected, payDelay, nextPay, tasks, level, why};
 }
+// ── Content ahead (roadmap step 1) ──────────────────────────
+// How many weeks of videos each client has ahead (posting date today or later, not posted), at three levels: planned,
+// with script (past "Need to create script") and ready (edited or later). Weeks = videos ÷ weekly pace, where the
+// pace is the contract's videos per 30 days or, without a target, what was posted in the last 4 weeks.
+const AHEAD_MIN_WEEKS = 2, AHEAD_TASK = 'Scripts ahead under 2 weeks';
+const NO_SCRIPT = ['Idea', 'Need to create script'];
+function weeklyPace(s){
+  if (s.target) return s.target * 7 / 30;
+  const from = addDays(TODAY, -28);
+  return primaryRows(s.key).filter(r => r._ns === 'posted' && r._date && r._date >= from && r._date <= TODAY).length / 4;
+}
+const hasScript = r => !['idea', 'none'].includes(r._ns) && !NO_SCRIPT.includes(statusEn(r.status));
+function contentAhead(s){
+  const pace = weeklyPace(s);
+  const pend = primaryRows(s.key).filter(r => r._ns !== 'posted');
+  // late rows are in the Late column; undated scripts may be old, so they're only mentioned
+  const rows = pend.filter(r => r._date && r._date >= TODAY), undated = pend.filter(r => !r._date && hasScript(r)).length;
+  const scripted = rows.filter(hasScript), ready = rows.filter(r => (STAGE[r._ns]?.i ?? -1) >= STAGE.edited.i);
+  const wk = n => pace ? n / pace : null;
+  const a = {pace, planned: rows.length, scripted: scripted.length, ready: ready.length,
+    wPlanned: wk(rows.length), wScripted: wk(scripted.length), wReady: wk(ready.length)};
+  a.low = a.wScripted != null && a.wScripted < AHEAD_MIN_WEEKS;
+  const last = scripted.map(r => r._date).sort((x, y) => y - x)[0];
+  a.why = pace ? `Scripts for ${a.wScripted.toFixed(1)} weeks (${a.scripted} videos at ${pace.toFixed(1)}/week${s.target ? '' : ', the pace of the last 4 weeks'}), the last one on ${last ? fmtDate(last) : '—'}. Planned: ${a.wPlanned.toFixed(1)} weeks (${a.planned}). Ready (edited or later): ${a.wReady.toFixed(1)} weeks (${a.ready}).${undated ? ` Plus ${undated} with a script and no posting date.` : ''}`
+    : `No pace: no contract target and nothing posted in the last 4 weeks. ${a.planned} planned, ${a.scripted} with script, ${a.ready} ready${undated ? `, ${undated} scripts with no date` : ''}.`;
+  return a;
+}
+function aheadCell(a){
+  if (a.wScripted == null) return `<span class="faint" style="font-size:12px">${a.scripted} scripts</span>`;
+  const W = v => Math.min(100, v / 4 * 100);   // the bar shows up to 4 weeks
+  return tip(`<span class="ahead${a.low ? ' low' : ''}"><span class="abar"><i class="ap" style="width:${W(a.wPlanned)}%"></i><i class="as" style="width:${W(a.wScripted)}%"></i><i class="ar" style="width:${W(a.wReady)}%"></i><b style="left:50%"></b></span><b>${a.wScripted.toFixed(1)} wk</b></span>`, a.why);
+}
+// Clients under 2 weeks of scripts get a task for their manager, once (the server skips it if one is open or was closed in the last 3 days).
+const aheadAsked = new Set();
+async function ensureAheadTasks(list){
+  if (!PW || !TASKS_READY) return;
+  for (const {s, a} of list) {
+    if (!a.low || !s.target || !s.am || aheadAsked.has(s.key)) continue;
+    aheadAsked.add(s.key);
+    const task = {text: `${AHEAD_TASK}: ${s.name}`, owner: s.am, client: s.name, area: 'production', due: ymd(addDays(TODAY, 3)),
+      desc: `Automatic (panel, Overview). ${a.why} Goal: at least ${AHEAD_MIN_WEEKS} weeks of scripts ahead. Write or approve scripts, or schedule the next recording.`};
+    try { const j = await api('task_ensure', {task, match: AHEAD_TASK, quietDays: 3}, true);
+      if (!j.existed) { TASKS.push({...j.task, created: Number(j.task.created)}); renderTasks(); buildOverview(); } }
+    catch (e) { aheadAsked.delete(s.key); }
+  }
+}
+function aheadStrip(list){
+  const low = list.filter(x => x.a.low).sort((x, y) => x.a.wScripted - y.a.wScripted);
+  if (!low.length) return '';
+  const open = t => t.status !== 'done' && t.text.startsWith(AHEAD_TASK);
+  return `<div class="ahead-strip"><b>Under ${AHEAD_MIN_WEEKS} weeks of scripts:</b> ${low.map(({s, a}) => {
+    const t = TASKS.find(x => open(x) && x.client === s.name);
+    return `${esc(s.name)} <span class="red">${a.wScripted.toFixed(1)} wk</span>${t ? ` <span class="faint">(task for ${esc(t.owner)})</span>` : ''}`;
+  }).join(' · ')}</div>`;
+}
+
 function aiFor(name){ return (AI?.result?.clientes || []).find(c => c && c.cliente && (norm(c.cliente) === norm(name) || norm(name).includes(norm(c.cliente)) || norm(c.cliente).includes(norm(name)))); }
 const LEVEL_LABEL = {ok:'On track', atencao:'Attention', critico:'Critical'};
 
@@ -85,7 +141,11 @@ function miniStrip(key){
 function buildOverview(){
   renderAI();
   const act = SOURCES.filter(s => enabled[s.key]);
-  const head = `<div class="crow head"><span>Client</span><span>Status</span><span>Current cycle</span><span class="n">Late</span><span class="n">7 days</span><span class="n">Payment</span><span>3 weeks before · today · 3 weeks after</span><span></span></div>`;
+  const head = `<div class="crow head"><span>Client</span><span>Status</span><span>Current cycle</span><span class="n">Late</span><span class="n">7 days</span><span class="n">Payment</span><span>${tip('Scripts ahead', 'Weeks of videos with a script, at the contract pace. Bar up to 4 weeks: light = planned, middle = with script, dark = ready; the mark is 2 weeks.')}</span><span>3 weeks before · today · 3 weeks after</span><span></span></div>`;
+  const aheadList = act.filter(s => STATE[s.key].rows?.length).map(s => ({s, a: contentAhead(s)}));
+  const aheadOf = Object.fromEntries(aheadList.map(x => [x.s.key, x.a]));
+  $('ahead-box').innerHTML = aheadStrip(aheadList);
+  if (act.every(s => STATE[s.key].state !== 'loading')) ensureAheadTasks(aheadList);
   $('clist').innerHTML = head + act.map(s => {
     const st = STATE[s.key];
     if (!st.rows?.length) return `<div class="crow" style="cursor:default"><span><span class="nm">${esc(s.name)}</span></span><span class="${st.state==='err'?'red':'muted'}" style="grid-column:2/-1;font-size:12px">${st.state==='err'?esc(st.error):'Loading…'}</span></div>`;
@@ -102,6 +162,7 @@ function buildOverview(){
       <span class="n c-late ${c.overdue.length?'red':'faint'}">${c.overdue.length}</span>
       <span class="n c-next ${c.next7.length?'':'orange'}">${c.next7.length}</span>
       <span class="n c-pay ${c.payDelay>0?'orange':'faint'}">${c.payDelay==null?'—':c.payDelay>0?'+'+c.payDelay+'d':'on time'}</span>
+      <span class="c-ahead">${aheadCell(aheadOf[s.key])}</span>
       <span class="c-strip">${miniStrip(s.key)}</span>
       <span class="chev">›</span></button>
       ${open ? `<div class="cexp">${timelineCard(s, 'ov')}</div>` : ''}`;

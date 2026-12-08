@@ -189,6 +189,14 @@
         task.area = c.area || ''; task.start = c.start || '';
         const list = loadTasks(); list.push(task); saveTasks(list); return { ok: true, task };
       }
+      case 'task_ensure': {
+        await wait(150); const c = clean(p.task || {}), m = String(p.match || ''), since = Date.now() - (Number(p.quietDays) || 0) * 86400000;
+        const hit = loadTasks().find(x => x.client === (c.client || '') && String(x.text).startsWith(m) && (x.status !== 'done' || Number(x.done_at) > since));
+        if (hit) return { ok: true, task: hit, existed: true };
+        const now = String(Date.now());
+        const task = { id: 't' + now, text: c.text, owner: c.owner || '', client: c.client || '', due: c.due || '', status: 'todo', created: now, meeting: '', done_at: '', updated: now, kind: '', desc: c.desc || '', prio: '', area: c.area || '', start: c.start || '' };
+        const list = loadTasks(); list.push(task); saveTasks(list); return { ok: true, task, existed: false };
+      }
       case 'task_update': {
         await wait(150); const list = loadTasks(); const cur = list.find(t => t.id === String(p.id));
         if (!cur) return { ok: false, error: 'Atividade não encontrada' };
