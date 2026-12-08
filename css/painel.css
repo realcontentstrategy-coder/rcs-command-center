@@ -209,26 +209,41 @@ a.row-link{color:var(--fg);font-weight:500}a.row-link:hover{color:var(--accent)}
 .danger-txt{color:var(--red)}
 @media (max-width:760px){.tm-grid{grid-template-columns:1fr 1fr}}
 .cal-client{font-weight:600}
-.cal-wrap{max-height:calc(100vh - 210px);overflow:auto}
-table.cal{font-size:12px}
-table.cal thead th{position:sticky;top:0;z-index:2;cursor:pointer;user-select:none}
-table.cal thead th:hover{color:var(--fg)}
-table.cal td{vertical-align:top;padding:7px 10px}
-table.cal .cal-sticky{position:sticky;left:0;background:var(--bg2);z-index:1;font-size:11px;color:var(--fg3)}
-table.cal thead .cal-sticky{z-index:3;background:var(--bg3)}
-table.cal td.cal-date,table.cal td.cal-status,table.cal td.cal-list,table.cal td.cal-link{white-space:nowrap}
-table.cal td.cal-long{min-width:220px;max-width:320px}
-table.cal td.cal-text{min-width:140px;max-width:260px}
-.cal-long{all:unset;cursor:pointer;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;color:var(--fg)}
-.cal-long:hover{color:var(--accent)}
-.cal-link{color:var(--accent);text-decoration:none}
-.cal-raw{font-size:10px;margin-top:2px}
-tr.cal-closed td{color:var(--fg2)}
-.cal-long-body{white-space:pre-wrap;font-size:13px;line-height:1.5;max-height:60vh;overflow:auto}
-table.cal td.ed{cursor:text}
-table.cal td.ed:hover{background:rgba(9,105,218,.06)}
-table.cal td.saving{opacity:.45}
-tr.cal-flash td{background:rgba(26,127,55,.10)}
+/* Calendar: looks like the team's Google Sheet (always light, like the sheet) */
+.cal-wrap{max-height:calc(100vh - 200px);overflow:auto;border:1px solid #c7c7c7;background:#fff}
+table.cal-sheet{border-collapse:separate;border-spacing:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#000;background:#fff;table-layout:fixed}
+table.cal-sheet th,table.cal-sheet td{border-right:1px solid #e2e3e3;border-bottom:1px solid #e2e3e3;height:28px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+table.cal-sheet thead tr.cal-banner th{position:sticky;top:0;z-index:3;height:58px;overflow:visible;background:#d9ead3;border-bottom:1px solid #b6d7a8;text-align:left;cursor:default}
+.cal-banner-in{position:sticky;left:58px;display:inline-flex;align-items:baseline;gap:14px;padding-left:8px}
+.cal-banner-title{font-family:"Space Grotesk",Arial,sans-serif;font-size:30px;font-weight:700;color:#134f5c;letter-spacing:.2px}
+.cal-banner-client{font-size:15px;font-weight:600;color:#38761d}
+table.cal-sheet thead tr.cal-head th{position:sticky;top:59px;z-index:3;background:#ffe599;color:#000;font-weight:700;font-size:14px;text-align:center;border-right:1px solid #000;border-bottom:1px solid #000;cursor:pointer;user-select:none}
+table.cal-sheet thead tr.cal-head th:hover{background:#ffd966}
+table.cal-sheet .cal-sticky{position:sticky;left:0;z-index:2;background:#f8f9fa;color:#5f6368;font-size:11px;text-align:center;border-right:1px solid #c7c7c7;padding:0}
+table.cal-sheet thead .cal-sticky{z-index:4;background:#f8f9fa!important;border-right:1px solid #c7c7c7!important}
+table.cal-sheet td.cal-sticky a{color:#5f6368;text-decoration:none;display:block;line-height:28px}
+table.cal-sheet td.cal-sticky a:hover{color:#1a73e8}
+table.cal-sheet td.cal-date{text-align:right}
+table.cal-sheet td.cal-status{padding:0}
+table.cal-sheet td.cal-list{padding:0 4px}
+table.cal-sheet thead th.cal-date{text-align:center}
+/* dropdown chips, as Google Sheets draws them */
+.chip{display:flex;align-items:center;justify-content:space-between;gap:6px;height:28px;padding:0 8px 0 10px;font-size:13px;min-width:0}
+.chip b{font-weight:400;overflow:hidden;text-overflow:ellipsis;flex:1;text-align:center}
+.chip i{font-style:normal;font-size:10px;opacity:.75;flex:none}
+.chip.pill{height:20px;border-radius:10px;margin:0 2px}
+.chip.pill b{text-align:left}
+.chip-empty{justify-content:flex-end;color:#5f6368}
+.chip-empty.pill{background:#f1f3f4}
+table.cal-sheet button.cal-long{all:unset;cursor:pointer;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.cal-sheet button.cal-long:hover{color:#1a73e8}
+table.cal-sheet a.cal-link{color:#1155cc;text-decoration:underline}
+table.cal-sheet td.ed{cursor:cell}
+table.cal-sheet td.ed:hover{box-shadow:inset 0 0 0 2px #1a73e8}
+table.cal-sheet td.saving{opacity:.45}
+table.cal-sheet tr.cal-flash td{background:#e6f4ea}
+table.cal-sheet tbody tr:hover td:not(.cal-sticky){background-image:linear-gradient(rgba(26,115,232,.04),rgba(26,115,232,.04))}
+table.cal-sheet .cal-in{height:26px;border:2px solid #1a73e8;border-radius:0;background:#fff;color:#000}
 .cal-in{font:inherit;font-size:12px;width:100%;min-width:120px;padding:3px 6px;border:1px solid var(--accent);border-radius:4px;background:var(--bg2);color:var(--fg)}
 .cal-msg{font-size:12px;min-height:16px;margin:-4px 0 6px;color:var(--green2)}
 .cal-msg.red{color:var(--red)}

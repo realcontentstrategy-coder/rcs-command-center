@@ -7,21 +7,36 @@ const CAL_STAGE = {'Idea':'idea', 'Need to create script':'script', 'Script - fo
   'Approved':'approved', 'Scheduled':'scheduled', 'Posted':'posted', 'Posted Trials':'posted'};
 const CAL_CLOSED = ['Posted', 'Posted Trials', 'Not posted', 'Canceled'];
 const CAL = {key: ls.get('rcs_cal_client', SOURCES[0].key), data: {}, sort: {k: 'row', dir: 1}, loading: false};
-const fmtCalDate = s => { const d = parseDate(s); return d ? d.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'}) : esc(s); };
-function calStatus(s){
-  if (!s) return '<span class="faint">—</span>';
-  const st = STAGE[CAL_STAGE[s]];
-  if (!st) { const red = /^Not approved/.test(s); return `<span class="badge ${red ? 'b-red' : 'b-gray'}">${esc(s)}</span>`; }
-  const light = ['idea','script','torecord','recorded','edited','scheduled'].includes(st.k);
-  return `<span class="badge" style="background:${st.c};color:${light ? '#1f2328' : '#fff'}">${esc(s)}</span>`;
+// Looks like the team's Google Sheets: dd/mm/yyyy dates and dropdown chips in the sheets' own colours.
+const fmtCalDate = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return m ? `${m[3]}/${m[2]}/${m[1]}` : esc(s); };
+const CHIP = {gray:['#e8eaed','#3c4043'], yellow:['#ffe5a0','#473821'], orange:['#ffc8aa','#753800'], teal:['#c6dbe1','#215a6c'],
+  dteal:['#215a6c','#fff'], blue:['#bfe1f6','#0a53a8'], dblue:['#0a53a8','#fff'], lime:['#7be04f','#0d3b06'], green:['#d4edbc','#11734b'],
+  dgreen:['#11734b','#fff'], purple:['#e6cff2','#5a3286'], red:['#ffcfc9','#b10202'], dred:['#b10202','#fff']};
+const STATUS_CHIP = {'Idea':'gray', 'Need to create script':'yellow', 'Script - for approval':'orange', 'To record':'teal', 'Recorded':'dblue',
+  'To edit':'lime', 'Change':'yellow', 'Edited':'purple', 'Approved - RCS':'blue', 'Approved':'green', 'Scheduled':'dteal',
+  'Posted':'dgreen', 'Posted Trials':'green', 'Not posted':'gray', 'Canceled':'red', 'Not approved - Re make':'dred'};
+const EDITOR_CHIP = {'leticia lima':'yellow', 'marques daniel':'blue', 'daniel':'blue', 'ane caroline':'gray', 'alan chaves':'dteal', 'gabi':'purple'};
+const PICK_CHIP = ['green', 'orange', 'teal', 'purple', 'blue', 'yellow', 'red'];
+function chipColor(k, v){
+  if (k === 'status') return STATUS_CHIP[v] || 'gray';
+  if (k === 'editor') { const n = norm(v); if (EDITOR_CHIP[n]) return EDITOR_CHIP[n]; let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PICK_CHIP[h % PICK_CHIP.length]; }
+  if (k === 'strategy') return 'blue';
+  return 'gray';
 }
+function chip(k, v, full){
+  if (!v) return full ? '<span class="chip chip-empty"><i>▾</i></span>' : '<span class="chip chip-empty pill"><i>▾</i></span>';
+  const [bg, fg] = CHIP[chipColor(k, v)];
+  return `<span class="chip${full ? '' : ' pill'}" style="background:${bg};color:${fg}"><b>${esc(v)}</b><i>▾</i></span>`;
+}
+const calStatus = (s, raw) => chip('status', s, true).replace('<span class="chip"', `<span class="chip" title="${esc(raw && raw !== s ? 'In the sheet: ' + raw : s || '')}"`);
 function calCell(c, r){
   const v = r.v[c.k] || '', url = safeUrl(r.l[c.k]);
   if (c.type === 'date') return v ? `<span class="cal-date">${fmtCalDate(v)}</span>` : '';
-  if (c.type === 'status') return calStatus(v) + (r.v.statusRaw && r.v.statusRaw !== v ? `<div class="faint cal-raw" title="As written in the sheet">${esc(r.v.statusRaw)}</div>` : '');
-  if (c.type === 'link') return url ? `<a class="cal-link" href="${esc(url)}" target="_blank" rel="noopener">${esc(/^https?:/.test(v) || !v ? 'Open' : v.slice(0, 30))} ↗</a>` : (v ? `<span class="faint">${esc(v.slice(0, 40))}</span>` : '');
-  if (c.type === 'long') return v || url ? `<button class="cal-long" data-row="${r.row}" data-col="${c.k}">${esc(v.slice(0, 140)) || 'Open link'}</button>` : '';
-  return esc(v);
+  if (c.type === 'status') return calStatus(v, r.v.statusRaw);
+  if (c.type === 'list') return chip(c.k, v, false);
+  if (c.type === 'link') return url ? `<a class="cal-link" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(url)}">${esc(!v || /^https?:/.test(v) ? url : v)}</a>` : esc(v);
+  if (c.type === 'long') return v || url ? `<button class="cal-long" data-row="${r.row}" data-col="${c.k}" title="Click to open">${esc(v.slice(0, 200)) || 'Open link'}</button>` : '';
+  return `<span title="${esc(v)}">${esc(v)}</span>`;
 }
 function calRows(){
   const d = CAL.data[CAL.key]; if (!d) return [];
@@ -47,9 +62,13 @@ function renderCalendar(){
   const rows = calRows();
   const arrow = k => CAL.sort.k === k ? (CAL.sort.dir > 0 ? ' ↑' : ' ↓') : '';
   const sheetUrl = r => `https://docs.google.com/spreadsheets/d/${src.id}/edit#gid=${d.gid}&range=A${r}`;
-  const head = `<thead><tr><th class="cal-sticky" data-sort="row">#${arrow('row')}</th>${d.cols.map(c => `<th data-sort="${c.k}" class="cal-${c.type}">${esc(c.label)}${arrow(c.k)}</th>`).join('')}</tr></thead>`;
-  const body = rows.map(r => `<tr class="${CAL_CLOSED.includes(r.v.status) ? 'cal-closed' : ''}${CAL.flash === r.row ? ' cal-flash' : ''}" data-row="${r.row}"><td class="cal-sticky"><a href="${esc(sheetUrl(r.row))}" target="_blank" rel="noopener" title="Open this row in the sheet">${r.row}</a></td>${d.cols.map(c => `<td class="cal-${c.type} ed${CAL.saving === r.row + c.k ? ' saving' : ''}" data-k="${c.k}" title="Click to edit">${calCell(c, r)}</td>`).join('')}</tr>`).join('');
-  $('cal-table').innerHTML = `<div class="tbl-wrap cal-wrap"><table class="cal">${head}<tbody>${body || `<tr><td colspan="${d.cols.length + 1}" class="faint" style="padding:16px">No rows with these filters</td></tr>`}</tbody></table></div>`;
+  const colW = c => ({type:270, posting:112, delivery:112, delivered:112, paid:112, category:130})[c.k] || ({date:112, status:150, list:170, long:250, link:150})[c.type] || 150;
+  const cols = `<colgroup><col style="width:42px">${d.cols.map(c => `<col style="width:${colW(c)}px">`).join('')}</colgroup>`;
+  const tableW = 42 + d.cols.reduce((n, c) => n + colW(c), 0);
+  const head = cols + `<thead><tr class="cal-banner"><th class="cal-sticky"></th><th colspan="${d.cols.length}"><div class="cal-banner-in"><span class="cal-banner-title">Content Calendar</span><span class="cal-banner-client">${esc(src.name)}</span></div></th></tr>
+    <tr class="cal-head"><th class="cal-sticky" data-sort="row" title="Sheet row · sort">${arrow('row') || ''}</th>${d.cols.map(c => `<th data-sort="${c.k}" class="cal-${c.type} cal-k-${c.k}" title="Sort by ${esc(c.label)}">${esc(c.label)}${arrow(c.k)}</th>`).join('')}</tr></thead>`;
+  const body = rows.map(r => `<tr class="${CAL.flash === r.row ? 'cal-flash' : ''}" data-row="${r.row}"><td class="cal-sticky"><a href="${esc(sheetUrl(r.row))}" target="_blank" rel="noopener" title="Open this row in the sheet">${r.row}</a></td>${d.cols.map(c => `<td class="cal-${c.type} cal-k-${c.k} ed${CAL.saving === r.row + c.k ? ' saving' : ''}" data-k="${c.k}" title="Click to edit">${calCell(c, r)}</td>`).join('')}</tr>`).join('');
+  $('cal-table').innerHTML = `<div class="cal-wrap"><table class="cal cal-sheet" style="width:${tableW}px">${head}<tbody>${body || `<tr><td colspan="${d.cols.length + 1}" class="faint" style="padding:16px">No rows with these filters</td></tr>`}</tbody></table></div>`;
   const when = new Date(d.at).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
   $('cal-meta').innerHTML = `${rows.length} of ${d.rows.length} rows · from Aug 1 plus open backlog · tab “${esc(d.tab)}” · read at ${when}` +
     (d.missing.length ? ` · <span title="These standard columns don't exist in this client's sheet">not in this sheet: ${esc(d.missing.join(', '))}</span>` : '');

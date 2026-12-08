@@ -4,6 +4,7 @@ Painel de gestão da agência RCS (Real Content Strategy) para a equipe: visão 
 
 ## Onde paramos (atualize a cada entrega)
 - 2026-12-07: Calendar etapa 2 (edição na planilha) e Payout no ar. Servidor dividido em arquivos (ver mapa abaixo).
+- 2026-12-08: Calendar com o visual da planilha (faixa verde "Content Calendar", cabeçalho amarelo, grade, datas dd/mm/aaaa, status e listas como chips do Google Sheets; cores em `STATUS_CHIP`/`EDITOR_CHIP` no `calendar.js`). Reunião com a Letícia combinou: quadro de produção em kanban por cliente (ideia → roteiro → gravado → editado, filtro por pessoa, prazo), separado das Atividades por pessoa.
 - Próximo: etapa 3 (base do painel vira fonte, planilhas viram backup). **Bloqueada** até saber como funciona a automação de e-mail marketing (onde roda, quais colunas/status lê).
 - Adiado: padronizar status nas planilhas em português (risco para a automação de e-mail).
 - Aguardando OK do Leo: histórico de adiamentos, botões +1 dia/+1 semana e backlog de ideias nas Atividades.
