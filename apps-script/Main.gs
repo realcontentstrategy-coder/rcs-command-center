@@ -79,6 +79,8 @@ function handle(action, p, pw) {
       case "task_delete": deleteTask(p.id); return { ok: true };
       case "calendar": return { ok: true, calendar: readCalendar(p.client || "", p.refresh === true || p.refresh === "1") };
       case "cal_update": return { ok: true, ...calUpdate(p.client || "", p.row, p.patch || {}, p.expect || {}, !!p.dry) };
+      case "cal_insert": return { ok: true, ...calInsert(p.client || "", p.row, p.where, p.expect || {}, !!p.dry) };
+      case "cal_move": return { ok: true, ...calMove(p.client || "", p.row, p.dir, p.expect || {}, !!p.dry) };
       case "cal_add": return { ok: true, ...calAdd(p.client || "", p.values || {}, !!p.dry) };
       case "payout": return { ok: true, payout: payoutData(p.refresh === true || p.refresh === "1") };
       case "payout_mark": return { ok: true, ...payoutMark(p.items || [], p.date || "", !!p.dry) };

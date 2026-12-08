@@ -8,7 +8,7 @@
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/painel.css?v=22">
+<link rel="stylesheet" href="css/painel.css?v=24">
 </head>
 <body>
 
@@ -20,8 +20,7 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
       <button class="nav-tab active" data-view="overview">Overview</button>
       <button class="nav-tab" data-view="timeline">Timeline</button>
       <button class="nav-tab" data-view="calendar">Calendar</button>
-      <button class="nav-tab" data-view="production">Production</button>
-      <button class="nav-tab" data-view="tasks">Tasks</button>
+      <button class="nav-tab" data-view="tasks">Board</button>
       <button class="nav-tab" data-view="queue">Queue</button>
       <button class="nav-tab" data-view="editors">Editors</button>
     </div>
@@ -62,36 +61,40 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
     <div id="cal-table"></div>
   </div>
 
-  <div class="view" id="view-production">
-    <div class="section-head"><h2>Production board</h2><span class="muted" style="font-size:11px" id="prod-meta"></span></div>
-    <div class="queue-filters">
-      <select class="filter-select cal-client" id="prod-client" aria-label="Client"></select>
-      <select class="filter-select" id="prod-person" aria-label="Person"></select>
-      <input class="filter-search" id="prod-search" type="search" placeholder="Search title, editor, script…">
-      <button class="btn-sm" id="prod-refresh" type="button">Reload</button>
-    </div>
-    <div class="cal-msg" id="prod-msg" aria-live="polite"></div>
-    <div id="prod-board"></div>
-  </div>
-
   <div class="view" id="view-tasks">
-    <div class="section-head"><h2>Tasks</h2><span class="muted" style="font-size:11px" id="task-status">Loading…</span></div>
-    <form class="task-form" id="task-form" autocomplete="off">
-      <input class="inp" id="t-text" placeholder="New task" required maxlength="600">
-      <select class="inp" id="t-kind" aria-label="Type"><option value="">Task</option><option value="melhoria">Process/tech improvement</option></select>
-      <select class="inp" id="t-owner"></select>
-      <select class="inp" id="t-client"></select>
-      <input class="inp" id="t-due" type="date" title="Due date">
-      <button class="btn-sm btn-primary" id="t-save" type="submit">Add</button>
-    </form>
-    <div class="task-tools">
-      <div class="seg" id="t-group"><button data-g="owner" class="on">By person</button><button data-g="client">By client</button></div>
-      <select class="filter-select" id="t-fclient"><option value="">All clients</option></select>
-      <select class="filter-select" id="t-fowner"><option value="">All people</option></select>
-      <label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="t-showdone"> Done</label>
+    <div class="section-head board-head"><h2>Board</h2>
+      <div class="seg" id="board-mode"><button data-m="tasks" class="on">Tasks</button><button data-m="production">Production</button><button data-m="gantt">Timeline</button></div>
+      <span class="muted" style="font-size:11px" id="task-status">Loading…</span></div>
+    <div id="task-controls">
+      <form class="task-form" id="task-form" autocomplete="off">
+        <input class="inp" id="t-text" placeholder="New task" required maxlength="600">
+        <select class="inp" id="t-area" aria-label="Area"><option value="">No area</option><option value="production">Production</option><option value="clients">Clients</option><option value="process">Process &amp; tech</option><option value="sales">Sales &amp; marketing</option><option value="admin">Admin &amp; finance</option></select>
+        <select class="inp" id="t-owner"></select>
+        <select class="inp" id="t-client"></select>
+        <input class="inp" id="t-due" type="date" title="Due date">
+        <button class="btn-sm btn-primary" id="t-save" type="submit">Add</button>
+      </form>
+      <div class="task-tools">
+        <div class="seg" id="t-group"><button data-g="owner" class="on">By person</button><button data-g="client">By client</button></div>
+        <select class="filter-select" id="t-fclient"><option value="">All clients</option></select>
+        <select class="filter-select" id="t-fowner"><option value="">All people</option></select>
+        <select class="filter-select" id="t-farea" aria-label="Area"><option value="">All areas</option><option value="production">Production</option><option value="clients">Clients</option><option value="process">Process &amp; tech</option><option value="sales">Sales &amp; marketing</option><option value="admin">Admin &amp; finance</option></select>
+        <label class="muted" style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="t-showdone"> Done</label>
+      </div>
     </div>
-    <section class="improve" id="improve" hidden></section>
-    <div class="board" id="board"></div>
+    <div id="mode-tasks"><div id="board"></div></div>
+    <div id="mode-production" hidden>
+      <div class="queue-filters">
+        <select class="filter-select cal-client" id="prod-client" aria-label="Client"></select>
+        <select class="filter-select" id="prod-person" aria-label="Person"></select>
+        <input class="filter-search" id="prod-search" type="search" placeholder="Search title, editor, script…">
+        <button class="btn-sm" id="prod-refresh" type="button">Reload</button>
+        <span class="muted" style="font-size:11px" id="prod-meta"></span>
+      </div>
+      <div class="cal-msg" id="prod-msg" aria-live="polite"></div>
+      <div id="prod-board"></div>
+    </div>
+    <div id="mode-gantt" hidden><div id="gantt"></div></div>
   </div>
 
   <div class="view" id="view-queue">
@@ -151,10 +154,11 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   <form class="modal task-modal" id="tm-form" role="dialog" aria-label="Task" autocomplete="off">
     <input class="inp tm-title" id="tm-text" maxlength="600" aria-label="Title" required>
     <div class="tm-grid">
-      <label>Type<select class="inp" id="tm-kind"><option value="">Task</option><option value="melhoria">Process/tech improvement</option></select></label>
+      <label>Area<select class="inp" id="tm-area"><option value="">No area</option><option value="production">Production</option><option value="clients">Clients</option><option value="process">Process &amp; tech</option><option value="sales">Sales &amp; marketing</option><option value="admin">Admin &amp; finance</option></select></label>
       <label>Status<select class="inp" id="tm-status"><option value="todo">To do</option><option value="doing">In progress</option><option value="done">Done</option></select></label>
       <label>Person<select class="inp" id="tm-owner"></select></label>
       <label>Client<select class="inp" id="tm-client"></select></label>
+      <label>Start<input class="inp" id="tm-start" type="date"></label>
       <label>Due date<input class="inp" id="tm-due" type="date"></label>
     </div>
     <label class="tm-desc-l">Description<textarea class="inp" id="tm-desc" rows="9" maxlength="5000" placeholder="Context, links, next steps…"></textarea></label>
@@ -169,6 +173,26 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </form>
 </div>
 
+<div class="overlay" id="content-modal" hidden>
+  <form class="modal task-modal cm" id="cm-form" role="dialog" aria-label="Content" autocomplete="off">
+    <div class="cm-head" id="cm-head"></div>
+    <input class="inp tm-title" id="cm-title" maxlength="600" aria-label="Title">
+    <div id="cm-fields"></div>
+    <div class="muted" id="cm-msg" style="font-size:12px;min-height:14px"></div>
+    <div class="cm-rowtools" id="cm-rowtools">
+      <button class="btn-sm" type="button" data-act="cal_move:-1" title="Swap with the row above in the sheet">↑ Move up</button>
+      <button class="btn-sm" type="button" data-act="cal_move:1" title="Swap with the row below in the sheet">↓ Move down</button>
+      <button class="btn-sm" type="button" data-act="cal_insert:above">+ Row above</button>
+      <button class="btn-sm" type="button" data-act="cal_insert:below">+ Row below</button>
+    </div>
+    <div class="modal-actions">
+      <a class="btn-sm" id="cm-sheet" target="_blank" rel="noopener" style="margin-right:auto">Open in sheet ↗</a>
+      <button class="btn-sm" id="cm-close" type="button">Close</button>
+      <button class="btn-sm btn-primary" id="cm-save" type="submit">Save</button>
+    </div>
+  </form>
+</div>
+
 <div class="overlay" id="overlay" hidden>
   <div class="modal" role="dialog" aria-labelledby="src-title">
     <h2 id="src-title">Sources</h2>
@@ -178,17 +202,18 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
-<script src="js/config.js?v=22"></script>
-<script src="js/api.js?v=22"></script>
-<script src="js/montagem.js?v=22"></script>
-<script src="js/visao-geral.js?v=22"></script>
-<script src="js/linha-do-tempo.js?v=22"></script>
-<script src="js/fila-editores.js?v=22"></script>
-<script src="js/atividades.js?v=22"></script>
-<script src="js/calendar.js?v=22"></script>
-<script src="js/producao.js?v=22"></script>
-<script src="js/payout.js?v=22"></script>
-<script src="js/ia.js?v=22"></script>
-<script src="js/app.js?v=22"></script>
+<script src="js/config.js?v=24"></script>
+<script src="js/api.js?v=24"></script>
+<script src="js/montagem.js?v=24"></script>
+<script src="js/visao-geral.js?v=24"></script>
+<script src="js/linha-do-tempo.js?v=24"></script>
+<script src="js/fila-editores.js?v=24"></script>
+<script src="js/atividades.js?v=24"></script>
+<script src="js/calendar.js?v=24"></script>
+<script src="js/cartao.js?v=24"></script>
+<script src="js/producao.js?v=24"></script>
+<script src="js/payout.js?v=24"></script>
+<script src="js/ia.js?v=24"></script>
+<script src="js/app.js?v=24"></script>
 </body>
 </html>

@@ -100,7 +100,7 @@
   }
 
   // atividades: ficam no localStorage deste navegador, separadas das reais
-  const TASK_COLS = ['id', 'text', 'owner', 'client', 'due', 'status', 'created', 'meeting', 'done_at', 'updated', 'kind', 'desc', 'prio'];
+  const TASK_COLS = ['id', 'text', 'owner', 'client', 'due', 'status', 'created', 'meeting', 'done_at', 'updated', 'kind', 'desc', 'prio', 'area', 'start'];
   function seedTasks() {
     const now = Date.now();
     const t = (i, text, owner, client, due, status) => ({ id: 'm' + i, text, owner, client, due: due == null ? '' : ymd(add(today, due)), status,
@@ -111,14 +111,16 @@
       t(3, '[teste] Marcar gravação', 'Flávia', 'OnPod', 5, 'todo'),
       t(4, '[teste] Ajustar legenda dos agendados', 'Leo', 'We Wrap It', null, 'todo'),
       t(5, '[teste] Enviar vídeos para aprovação', 'Flávia', 'Agent Miguel', 0, 'done'),
-      { ...t(6, '[teste] Definir com o time o que significa o status X', 'Leo', 'Geral', null, 'todo'), kind: 'melhoria' },
+      { ...t(6, '[teste] Definir com o time o que significa o status X', 'Leo', 'Geral', null, 'todo'), kind: 'melhoria', area: 'process' },
+      { ...t(7, '[teste] Montar proposta da pesquisa de marca', 'Leo', 'Geral', 9, 'doing'), area: 'sales', start: ymd(add(today, -3)) },
+      { ...t(8, '[teste] Organizar pastas Scripts Docs', 'Mony', 'Geral', 4, 'todo'), area: 'process', start: ymd(add(today, 1)) },
     ];
   }
   const loadTasks = () => { try { const v = JSON.parse(localStorage.getItem(TASKS_KEY)); if (Array.isArray(v)) return v; } catch {} const s = seedTasks(); saveTasks(s); return s; };
   const saveTasks = list => localStorage.setItem(TASKS_KEY, JSON.stringify(list));
   function clean(t) {
     const out = {};
-    ['text', 'owner', 'client', 'due', 'status', 'meeting', 'kind'].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 400); });
+    ['text', 'owner', 'client', 'due', 'status', 'meeting', 'kind', 'area', 'start'].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 400); });
     if (t.desc != null) out.desc = String(t.desc).slice(0, 5000);
     if (t.prio != null) out.prio = /^-?\d+(\.\d+)?$/.test(String(t.prio)) ? String(t.prio) : '';
     if (out.status && !['todo', 'doing', 'done'].includes(out.status)) out.status = 'todo';
@@ -184,6 +186,7 @@
         await wait(150); const c = clean(p.task || {}); if (!c.text) return { ok: false, error: 'Atividade sem texto' };
         const now = String(Date.now());
         const task = { id: 't' + now, text: c.text, owner: c.owner || '', client: c.client || '', due: c.due || '', status: c.status || 'todo', created: now, meeting: c.meeting || '', done_at: '', updated: now, kind: c.kind || '', desc: c.desc || '', prio: c.prio || '' };
+        task.area = c.area || ''; task.start = c.start || '';
         const list = loadTasks(); list.push(task); saveTasks(list); return { ok: true, task };
       }
       case 'task_update': {
@@ -207,6 +210,23 @@
       case 'cal_add': {
         await wait(300); const c = calOf(String(p.client)); const row = Math.max(...c.rows.map(x => x.row)) + 1;
         const v = { ...(p.values || {}) }; v.statusRaw = v.status || ''; c.rows.push({ row, v, l: {} }); return { ok: true, row: { row, v } };
+      }
+      case 'cal_insert': {
+        await wait(300); const c = calOf(String(p.client)); const r = c.rows.find(x => x.row === Number(p.row)); if (!r) return { ok: false, error: 'Row ' + p.row + ' not found' };
+        const fields = Object.keys(p.expect || {}).filter(k => String(r.v[k] ?? '') !== String(p.expect[k] ?? ''));
+        if (fields.length) return { ok: true, conflict: true, fields, row: { row: r.row, v: r.v } };
+        const at = p.where === 'above' ? r.row : r.row + 1; if (p.dry) return { ok: true, dry: true, insertAt: at };
+        c.rows.forEach(x => { if (x.row >= at) x.row++; }); c.rows.push({ row: at, v: { statusRaw: '' }, l: {} }); c.rows.sort((a, b) => a.row - b.row);
+        return { ok: true, row: at };
+      }
+      case 'cal_move': {
+        await wait(300); const c = calOf(String(p.client)); const r = c.rows.find(x => x.row === Number(p.row)); if (!r) return { ok: false, error: 'Row ' + p.row + ' not found' };
+        const fields = Object.keys(p.expect || {}).filter(k => String(r.v[k] ?? '') !== String(p.expect[k] ?? ''));
+        if (fields.length) return { ok: true, conflict: true, fields, row: { row: r.row, v: r.v } };
+        const d = Number(p.dir) < 0 ? -1 : 1, to = r.row + d; if (to < 3) return { ok: false, error: 'Already the first row' };
+        if (p.dry) return { ok: true, dry: true, from: r.row, to };
+        const o = c.rows.find(x => x.row === to); if (o) o.row = r.row; r.row = to; c.rows.sort((a, b) => a.row - b.row);
+        return { ok: true, row: to };
       }
       case 'payout': {
         await wait(400); const items = [];

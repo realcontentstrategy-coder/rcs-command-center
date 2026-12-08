@@ -29,7 +29,7 @@ $('nav-tabs').addEventListener('click', e => {
   $('view-' + b.dataset.view).classList.add('active'); b.classList.add('active'); closePop();
   document.querySelectorAll('#view-' + b.dataset.view + ' .tl').forEach(drawTimeline);
   if (b.dataset.view === 'calendar' && !CAL.data[CAL.key]) loadCalendar(false);
-  if (b.dataset.view === 'production') openBoard();
+  if (b.dataset.view === 'tasks') { if (tMode === 'production') openBoard(); else if (prodFor.size) loadBoard(false, true); }
 });
 document.addEventListener('click', e => {
   if (onTimelineClick(e)) return;
@@ -61,7 +61,7 @@ $('tm-top').addEventListener('click', moveOpenToTop);
 $('task-modal').addEventListener('click', e => { if (e.target.id === 'task-modal') closeTask(); });
 $('t-group').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; tGroup = b.dataset.g; $('t-group').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); renderTasks(); });
 ['t-fclient','t-fowner','t-showdone'].forEach(id => $(id).addEventListener('change', renderTasks));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePop(); $('cal-long').hidden = true; if (!$('task-modal').hidden) closeTask(); if (!$('overlay').hidden) hideSources(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePop(); $('cal-long').hidden = true; if (!$('task-modal').hidden) closeTask(); if (!$('content-modal').hidden) closeContent(); if (!$('overlay').hidden) hideSources(); } });
 
 // ── Início ───────────────────────────────────────────────────
 fillTaskSelects(); buildAll(); renderTasks();

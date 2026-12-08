@@ -10,10 +10,16 @@ const PROD_EDITING = ['Recorded', 'To edit', 'Change'];                         
 const PROD_POSTED_DAYS = 14;
 const PROD = {client: ls.get('rcs_prod_client', '__all'), person: ls.get('rcs_prod_person', ''), loading: new Set(), dragKey: null, dragRow: null};
 const prodSources = () => SOURCES.filter(s => !s.off);
+// Who on the team answers for a card at each stage (shown in Tasks with the person's "Production" switch on).
+// 'am' = the client's account manager; 'editor' = the video's editor (not a team column).
+const PROD_OWNER = {'Idea':'am', 'Need to create script':'am', 'Script - for approval':'Let', 'To record':'Let',
+  'Recorded':'editor', 'To edit':'editor', 'Change':'editor', 'Edited':'Let', 'Approved - RCS':'am', 'Approved':'am', 'Scheduled':'am'};
+function prodOwner(it){ const w = PROD_OWNER[it.col]; return w === 'am' ? it.src.am : w === 'editor' ? String(it.r.v.editor || '').trim() : w || ''; }
 
-function prodItems(){
-  const keys = PROD.client === '__all' ? prodSources().map(s => s.key) : [PROD.client];
-  const q = norm($('prod-search').value), p = PROD.person;
+// all = every loaded client, ignoring the board's filters (used by Tasks)
+function prodItems(all){
+  const keys = all || PROD.client === '__all' ? prodSources().map(s => s.key) : [PROD.client];
+  const q = all ? '' : norm($('prod-search').value), p = all ? '' : PROD.person;
   const out = [];
   keys.forEach(key => {
     const d = CAL.data[key], src = SOURCES.find(s => s.key === key); if (!d) return;
@@ -21,6 +27,7 @@ function prodItems(){
     d.rows.forEach(r => {
       const col = PROD_INTO[r.v.status] || r.v.status; if (!PROD_COLS.includes(col)) return;
       if (p.startsWith('ed:') && norm(r.v.editor) !== norm(p.slice(3))) return;
+      if (p.startsWith('who:') && prodOwner({col, src, r}) !== p.slice(4)) return;
       const title = r.v.type || r.v.category || String(r.v.script || '').split('\n')[0] || `Row ${r.row}`;
       if (q && !norm([title, r.v.editor, r.v.script, src.name].join(' ')).includes(q)) return;
       const dueS = PROD_EDITING.includes(col) ? (r.v.delivery || r.v.posting) : r.v.posting;
@@ -34,10 +41,10 @@ function prodCard(it){
   const {r, due} = it, late = due && due < TODAY && it.col !== 'Posted';
   const dueTxt = due ? `${it.col === 'Posted' ? 'Posted' : it.dueKind === 'delivery' ? 'Delivery' : 'Posting'} ${fmtDate(due)}` : 'No date';
   const saving = CAL.saving === it.key + r.row + 'status';
-  return `<div class="prod-card${saving ? ' saving' : ''}${late ? ' late' : ''}" draggable="true" data-key="${it.key}" data-row="${r.row}" title="Click to open in Calendar · drag to change the status">
+  return `<div class="prod-card${saving ? ' saving' : ''}${late ? ' late' : ''}" draggable="true" data-key="${it.key}" data-row="${r.row}" title="Click to open · drag to change the status">
     <div class="prod-title">${esc(it.title)}</div>
     <div class="prod-meta">${PROD.client === '__all' ? `<span class="prod-client">${esc(it.src.name)}</span>` : ''}${r.v.editor ? chip('editor', r.v.editor, false).replace('<i>▾</i>', '') : ''}</div>
-    <div class="prod-due${late ? ' late' : ''}">${late ? 'Late · ' : ''}${dueTxt}</div></div>`;
+    <div class="prod-due${late ? ' late' : ''}">${late ? 'Late · ' : ''}${dueTxt}${TEAM.includes(prodOwner(it)) ? ` · <b>${esc(prodOwner(it))}</b>` : ''}</div></div>`;
 }
 function renderBoard(){
   if (!$('prod-board')) return;
@@ -67,13 +74,14 @@ function fillBoardFilters(){
   const eds = [...new Set(Object.values(CAL.data).flatMap(d => d.rows.map(r => String(r.v.editor || '').trim())).filter(Boolean))].sort();
   if (PROD.person.startsWith('ed:') && !eds.includes(PROD.person.slice(3))) eds.push(PROD.person.slice(3));
   $('prod-person').innerHTML = '<option value="">Everyone</option>' +
+    `<optgroup label="Responsible now">${TEAM.map(a => `<option value="who:${esc(a)}">${esc(a)}</option>`).join('')}</optgroup>` +
     `<optgroup label="Account manager">${ams.map(a => `<option value="am:${esc(a)}">${esc(a)}'s clients</option>`).join('')}</optgroup>` +
     (eds.length ? `<optgroup label="Editor">${eds.map(e => `<option value="ed:${esc(e)}">${esc(e)}</option>`).join('')}</optgroup>` : '');
   $('prod-person').value = PROD.person;
 }
-async function loadBoard(refresh){
+async function loadBoard(refresh, all){
   if (!PW) return;
-  const keys = PROD.client === '__all' ? prodSources().map(s => s.key) : [PROD.client];
+  const keys = all || PROD.client === '__all' ? prodSources().map(s => s.key) : [PROD.client];
   const todo = keys.filter(k => refresh || (!CAL.data[k] && !PROD.loading.has(k)));
   if (refresh) todo.forEach(k => delete CAL.data[k]);
   renderBoard();
@@ -81,19 +89,10 @@ async function loadBoard(refresh){
     PROD.loading.add(key);
     try { const j = await api('calendar', {client: key, refresh: refresh ? '1' : ''}); CAL.data[key] = j.calendar; }
     catch (err) { calMsg(`Couldn't read ${SOURCES.find(s => s.key === key).name}: ${err.message || err.code || 'error'}`, true); }
-    PROD.loading.delete(key); fillBoardFilters(); renderBoard(); if (CAL.key === key) renderCalendar();
+    PROD.loading.delete(key); fillBoardFilters(); renderBoard(); if (CAL.key === key) renderCalendar(); if (tMode !== 'production') renderTasks();
   }));
 }
 function openBoard(){ fillBoardFilters(); renderBoard(); loadBoard(false); }
-
-// open the card's row in Calendar
-function openInCalendar(key, row){
-  CAL.key = key; ls.set('rcs_cal_client', key); $('cal-client').value = key;
-  $('cal-search').value = ''; $('cal-status').value = ''; $('cal-editor').value = ''; CAL.sort = {k: 'row', dir: 1}; CAL.flash = row;
-  document.querySelector('.nav-tab[data-view="calendar"]').click();
-  renderCalendar(); if (!CAL.data[key]) loadCalendar(false);
-  setTimeout(() => { document.querySelector(`#cal-table tr[data-row="${row}"]`)?.scrollIntoView({block: 'center'}); setTimeout(() => { CAL.flash = null; }, 1500); }, 60);
-}
 
 // ── Drag a card to another column = change its status in the sheet ──
 $('prod-board').addEventListener('dragstart', e => {
@@ -116,7 +115,7 @@ $('prod-board').addEventListener('drop', async e => {
   if (await saveCell(row, 'status', status, key)) calMsg(`${name} row ${row} → ${status}, saved in the sheet.`);
 });
 $('prod-board').addEventListener('click', e => {
-  const c = e.target.closest('.prod-card'); if (c) openInCalendar(c.dataset.key, Number(c.dataset.row));
+  const c = e.target.closest('.prod-card'); if (c) openContent(c.dataset.key, Number(c.dataset.row));
 });
 $('prod-client').addEventListener('change', e => { PROD.client = e.target.value; ls.set('rcs_prod_client', PROD.client); renderBoard(); loadBoard(false); });
 $('prod-person').addEventListener('change', e => { PROD.person = e.target.value; ls.set('rcs_prod_person', PROD.person); renderBoard(); });

@@ -3,8 +3,10 @@
 // ============================================================
 // kind: "" = atividade; "melhoria" = melhoria de gestão/tec para consultar o time
 // desc: descrição longa do cartão; prio: posição manual (menor = mais acima), definida ao arrastar
-const TASK_COLS = ["id", "text", "owner", "client", "due", "status", "created", "meeting", "done_at", "updated", "kind", "desc", "prio"];
+const TASK_COLS = ["id", "text", "owner", "client", "due", "status", "created", "meeting", "done_at", "updated", "kind", "desc", "prio", "area", "start"];
 const TASK_KINDS = ["", "melhoria"];
+// area of the company the card belongs to (filter on the board); "melhoria" cards count as "process"
+const TASK_AREAS = ["", "production", "clients", "process", "sales", "admin"];
 function getDataSpreadsheet() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty("PANEL_DATA_ID");
@@ -30,12 +32,14 @@ function listTasks() {
 }
 function cleanTask(t) {
   const out = {};
-  ["text", "owner", "client", "due", "status", "meeting", "kind"].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 600); });
+  ["text", "owner", "client", "due", "status", "meeting", "kind", "area", "start"].forEach(k => { if (t[k] != null) out[k] = String(t[k]).slice(0, 600); });
   if (t.desc != null) out.desc = String(t.desc).slice(0, 5000);
   if (t.prio != null) out.prio = /^-?\d+(\.\d+)?$/.test(String(t.prio)) ? String(t.prio) : "";
   if (out.kind != null && TASK_KINDS.indexOf(out.kind) < 0) out.kind = "";
   if (out.status && ["todo", "doing", "done"].indexOf(out.status) < 0) out.status = "todo";
   if (out.due && !/^\d{4}-\d{2}-\d{2}$/.test(out.due)) out.due = "";
+  if (out.start && !/^\d{4}-\d{2}-\d{2}$/.test(out.start)) out.start = "";
+  if (out.area != null && TASK_AREAS.indexOf(out.area) < 0) out.area = "";
   return out;
 }
 function withLock(fn) {

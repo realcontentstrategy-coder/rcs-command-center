@@ -181,3 +181,36 @@ function calAdd(key, values, dry) {
     return { row: { row, v: calRowValues(ctx, fresh) } };
   });
 }
+
+// ── Insert a blank row next to a row / move a row up or down (stage 2: the sheet stays the source) ──
+// Both check first that the row is still the one the panel saw (`expect`), like calUpdate.
+function calCheckRow(ctx, row, expect) {
+  const j = Number(row) - ctx.first;
+  if (!(j >= 0 && j < ctx.body.length)) throw new Error("Row " + row + " not found");
+  const cur = calRowValues(ctx, ctx.body[j]);
+  const diff = Object.keys(expect || {}).filter(k => String(cur[k] == null ? "" : cur[k]) !== String(expect[k] == null ? "" : expect[k]));
+  return diff.length ? { conflict: true, fields: diff, row: { row: Number(row), v: cur } } : null;
+}
+function calInsert(key, row, where, expect, dry) {
+  return withLock(() => {
+    const ctx = calContext(key), r = Number(row), bad = calCheckRow(ctx, r, expect); if (bad) return bad;
+    const at = where === "above" ? r : r + 1;
+    if (dry) return { dry: true, insertAt: at };
+    if (where === "above") ctx.sheet.insertRowBefore(r); else ctx.sheet.insertRowAfter(r);   // copies the neighbour's formatting and dropdowns
+    SpreadsheetApp.flush();
+    CacheService.getScriptCache().removeAll(["cal2_" + key, "payout1"]);
+    return { row: at };
+  });
+}
+function calMove(key, row, dir, expect, dry) {
+  return withLock(() => {
+    const ctx = calContext(key), r = Number(row), d = Number(dir) < 0 ? -1 : 1, bad = calCheckRow(ctx, r, expect); if (bad) return bad;
+    if (d < 0 && r - 1 < ctx.first) throw new Error("Already the first row");
+    if (d > 0 && r + 1 > ctx.sheet.getLastRow()) throw new Error("Already the last row");
+    if (dry) return { dry: true, from: r, to: r + d };
+    ctx.sheet.moveRows(ctx.sheet.getRange(r + ":" + r), d < 0 ? r - 1 : r + 2);
+    SpreadsheetApp.flush();
+    CacheService.getScriptCache().removeAll(["cal2_" + key, "payout1"]);
+    return { row: r + d };
+  });
+}

@@ -61,7 +61,6 @@ function renderCalendar(){
   $('cal-editor').hidden = !d.cols.some(c => c.k === 'editor');
   const rows = calRows();
   const arrow = k => CAL.sort.k === k ? (CAL.sort.dir > 0 ? ' ↑' : ' ↓') : '';
-  const sheetUrl = r => `https://docs.google.com/spreadsheets/d/${src.id}/edit#gid=${d.gid}&range=A${r}`;
   const colW = c => ({type:270, posting:112, delivery:112, delivered:112, paid:112, category:130})[c.k] || ({date:112, status:150, list:170, long:250, link:150})[c.type] || 150;
   const cols = `<colgroup><col style="width:42px">${d.cols.map(c => `<col style="width:${colW(c)}px">`).join('')}</colgroup>`;
   const tableW = 42 + d.cols.reduce((n, c) => n + colW(c), 0);
@@ -75,7 +74,7 @@ function renderCalendar(){
     const key = m[1] + m[2]; if (key === lastMonth) return ''; const first = lastMonth === null; lastMonth = key;
     return first ? '' : `<tr class="cal-sep"><td class="cal-sticky"></td><td colspan="${d.cols.length}"><span>${new Date(+m[1], +m[2] - 1, 1).toLocaleDateString('en-US', {month:'long', year:'numeric'})}</span></td></tr>`;
   };
-  const body = rows.map(r => sep(r) + `<tr class="${CAL.flash === r.row ? 'cal-flash' : ''}" data-row="${r.row}"><td class="cal-sticky"><a href="${esc(sheetUrl(r.row))}" target="_blank" rel="noopener" title="Open this row in the sheet">${r.row}</a></td>${d.cols.map(c => `<td class="cal-${c.type} cal-k-${c.k} ed${CAL.saving === CAL.key + r.row + c.k ? ' saving' : ''}" data-k="${c.k}" title="Click to edit">${calCell(c, r)}</td>`).join('')}</tr>`).join('');
+  const body = rows.map(r => sep(r) + `<tr class="${CAL.flash === r.row ? 'cal-flash' : ''}" data-row="${r.row}"><td class="cal-sticky"><button class="cal-rownum" data-row="${r.row}" title="Open as a card">${r.row}</button></td>${d.cols.map(c => `<td class="cal-${c.type} cal-k-${c.k} ed${CAL.saving === CAL.key + r.row + c.k ? ' saving' : ''}" data-k="${c.k}" title="Click to edit">${calCell(c, r)}</td>`).join('')}</tr>`).join('');
   $('cal-table').innerHTML = `<div class="cal-wrap"><table class="cal cal-sheet" style="width:${tableW}px">${head}<tbody>${body || `<tr><td colspan="${d.cols.length + 1}" class="faint" style="padding:16px">No rows with these filters</td></tr>`}</tbody></table></div>`;
   const when = new Date(d.at).toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
   $('cal-meta').innerHTML = `${rows.length} of ${d.rows.length} rows · from Aug 1 plus open backlog · tab “${esc(d.tab)}” · read at ${when}` +
@@ -191,6 +190,7 @@ $('cal-refresh').addEventListener('click', () => loadCalendar(true));
 $('cal-table').addEventListener('click', e => {
   const th = e.target.closest('th[data-sort]');
   if (th) { const k = th.dataset.sort; CAL.sort = {k, dir: CAL.sort.k === k ? -CAL.sort.dir : 1}; renderCalendar(); return; }
+  const rn = e.target.closest('.cal-rownum'); if (rn) { openContent(CAL.key, Number(rn.dataset.row)); return; }
   const b = e.target.closest('.cal-long'); if (b) { showLong(Number(b.dataset.row), b.dataset.col); return; }
   if (e.target.closest('a, .cal-in')) return;
   const td = e.target.closest('td.ed'); if (td) editCell(td);

@@ -22,7 +22,7 @@ PW=${RCS_PW:-$(cat ~/.rcs-pw 2>/dev/null)}
 URL=$(grep -o "https://script.google.com/macros/s/[A-Za-z0-9_-]*/exec" js/api.js | head -1)
 
 case "$ACTION" in
-  cal_update|cal_add|payout_mark) [ $WRITE = 1 ] || PARAMS=$(printf '%s' "$PARAMS" | jq -c '. + {dry:true}') ;;
+  cal_update|cal_add|cal_insert|cal_move|payout_mark) [ $WRITE = 1 ] || PARAMS=$(printf '%s' "$PARAMS" | jq -c '. + {dry:true}') ;;
   task_add|task_update|task_delete|task_reorder|tasks_import|ai)
     [ $WRITE = 1 ] || { echo "Bloqueado: '$ACTION' grava ou gasta API e não tem simulação. Use --write se for de propósito."; exit 1; } ;;
 esac

@@ -13,7 +13,7 @@ function aiInput(){
   });
   const ed = {}; ROWS.filter(r => EDIT_STAGES.includes(r._ns)).forEach(r => { const n = String(r.editor||'').trim() || '(no editor)'; ed[n] = (ed[n]||0)+1; });
   const issues = ROWS.flatMap(r => rowIssues(r).map(x => `- ${r._client}: "${titleOf(r).slice(0,50)}" → ${x.t}`)).slice(0, 15).join('\n');
-  const tasks = TASKS.filter(t => t.status !== 'done').map(t => `- ${t.kind === 'melhoria' ? '[process improvement, decide with the team] ' : ''}[${t.owner}] ${clientLabel(t.client)}: ${t.text}${t.due ? ' (due '+t.due+')' : ''}`).join('\n');
+  const tasks = TASKS.filter(t => t.status !== 'done').map(t => `- ${areaOf(t) === 'process' ? '[process & tech, decide with the team] ' : areaOf(t) ? '[' + AREA[areaOf(t)].l + '] ' : ''}[${t.owner}] ${clientLabel(t.client)}: ${t.text}${t.due ? ' (due '+t.due+')' : ''}`).join('\n');
   return `You are the operations manager of RCS, a short-form video agency for social media. Today is ${TODAY.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', year:'numeric'})}.
 Team: Let (partner: strategy, approves videos, records), Leo (partner: paid traffic, funnel, sales), Mony (AM for DZAP, MB Tax, We Wrap It, Pri TCF), Flávia (AM for Agent Miguel, Lakehouse, OnPod). Editors: Gabi, Daniel, Marcelle, Leticia Lima.
 Flow: idea → script → to record → recorded → editing → RCS internal review → with the client → approved → scheduled → posted. The client pays for the next cycle when the current cycle of videos is posted.
