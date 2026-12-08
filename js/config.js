@@ -21,16 +21,17 @@ const CONTRACTS = { lakehouse:{d0:'2026-09-01', n:12}, miguel:{d0:'2026-09-02', 
 
 // etapas de produção: uma escala única para todos os clientes
 const STAGES = [
-  {k:'idea',      l:'Idea',           c:'#e5e7eb', s:'#9ca3af', g:'Pre-production'},
-  {k:'script',    l:'Script',         c:'#fde047', s:'#a16207', g:'Pre-production'},
-  {k:'torecord',  l:'To record',      c:'#fb923c', s:'#c2410c', g:'Pre-production'},
-  {k:'recorded',  l:'Recorded',       c:'#86efac', s:'#15803d', g:'Production'},
-  {k:'editing',   l:'Editing',        c:'#16a34a', s:'#14532d', g:'Production'},
-  {k:'edited',    l:'Internal review',c:'#c4b5fd', s:'#6d28d9', g:'Approval'},
-  {k:'client',    l:'With the client',c:'#8b5cf6', s:'#5b21b6', g:'Approval'},
-  {k:'approved',  l:'Approved',       c:'#2563eb', s:'#1e3a8a', g:'Approval'},
-  {k:'scheduled', l:'Scheduled',      c:'#22d3ee', s:'#0e7490', g:'Publishing'},
-  {k:'posted',    l:'Posted',         c:'#111827', s:'#111827', g:'Publishing'},
+  // same colours as the dropdown chips in the team's sheets (green = posted, the good end)
+  {k:'idea',      l:'Idea',           c:'#e8eaed', s:'#80868b', g:'Pre-production'},
+  {k:'script',    l:'Script',         c:'#ffe5a0', s:'#b38600', g:'Pre-production'},
+  {k:'torecord',  l:'To record',      c:'#c6dbe1', s:'#215a6c', g:'Pre-production'},
+  {k:'recorded',  l:'Recorded',       c:'#0a53a8', s:'#0a53a8', g:'Production'},
+  {k:'editing',   l:'Editing',        c:'#7be04f', s:'#2e7d18', g:'Production'},
+  {k:'edited',    l:'Internal review',c:'#e6cff2', s:'#5a3286', g:'Approval'},
+  {k:'client',    l:'With the client',c:'#bfe1f6', s:'#0a53a8', g:'Approval'},
+  {k:'approved',  l:'Approved',       c:'#d4edbc', s:'#11734b', g:'Approval'},
+  {k:'scheduled', l:'Scheduled',      c:'#215a6c', s:'#215a6c', g:'Publishing'},
+  {k:'posted',    l:'Posted',         c:'#11734b', s:'#11734b', g:'Publishing'},
 ];
 const STAGE = Object.fromEntries(STAGES.map((x,i) => [x.k, {...x, i}]));
 STAGE.none = {k:'none', l:'Planned', c:'none', s:'#8c959f', i:-1};
