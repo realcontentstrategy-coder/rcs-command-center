@@ -7,7 +7,7 @@ function setAdmin(on){
   document.body.classList.toggle('is-admin', !!on);
   $('btn-admin').textContent = on ? 'Lock admin' : 'Admin';
   if (!on && !$('payout-section').hidden) $('ed-mode').querySelector('[data-m="queue"]').click();
-  if (!on) { if (typeof clearFinance === 'function') clearFinance(); if (document.querySelector('.nav-tab.active')?.dataset.view === 'finance') document.querySelector('.nav-tab[data-view="overview"]').click(); }
+  if (!on) { if (typeof clearFinance === 'function') clearFinance(); if (typeof PP !== 'undefined') PP.list = null; if (['finance', 'people'].includes(document.querySelector('.nav-tab.active')?.dataset.view)) document.querySelector('.nav-tab[data-view="overview"]').click(); }
   if (on) fillViewAs();
 }
 async function unlockAdmin(e){
@@ -35,7 +35,7 @@ function fillViewAs(){
   const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
   const grp = (label, list) => list.length ? `<optgroup label="${label}">${list.join('')}</optgroup>` : '';
   const ams = [...new Set(SOURCES.filter(s => !s.off && s.am && s.am !== 'Let').map(s => s.am))];
-  const eds = [...new Set(ALL.map(r => String(r.editor || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const eds = [...new Set(ALL.map(r => who(r.editor)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   if (VIEW.role === 'editor' && !eds.includes(VIEW.who)) eds.push(VIEW.who);
   $('view-as').innerHTML = opt('all:', 'View as: admin (all)') + grp('Account manager', ams.map(a => opt('manager:' + a, a)))
     + grp('Editor', eds.map(e => opt('editor:' + e, e))) + grp('Client (portal preview)', SOURCES.filter(s => !s.off).map(s => opt('client:' + s.key, s.name)));

@@ -370,3 +370,13 @@ body:not([data-role=all]) .nav-tab[data-view=finance]{display:none}
 .fin-list tbody th{white-space:normal;max-width:280px}
 .fin-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
 .fin-note{font-size:11px;margin-top:12px}
+
+/* people (admin only) */
+body:not([data-role=all]) .nav-tab[data-view=people]{display:none}
+.people-loose{background:color-mix(in srgb,var(--orange,#f59e0b) 8%,var(--bg2));border:1px solid var(--border);border-radius:8px;padding:4px 14px 12px;margin-bottom:8px}
+.loose-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--border);flex-wrap:wrap}
+.loose-row b{min-width:150px}
+.chip-s{display:inline-block;padding:2px 8px;border-radius:10px;background:var(--bg3);font-size:12px;margin:1px 0}
+.people-table td,.people-table th{text-align:left}
+.pf-clients{display:flex;flex-wrap:wrap;gap:6px 14px;padding:6px 0}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px}

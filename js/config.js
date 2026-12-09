@@ -153,7 +153,7 @@ function rowIssues(r){
   // só onde a equipe já usa a coluna, e só no que é recente (não cobra histórico antigo)
   const recent = r._ns !== 'posted' || (r._date && daysFromToday(r._date) >= -30);
   if (srcOf(r._key)?.usesDelivered && recent && hasEditor(r) && AFTER_EDIT.includes(r._ns) && !r._delivered)
-    out.push({k:'delivered', who: String(r.editor).trim(), t:`Fill in "Date it was delivered" (${String(r.editor).trim()})`});
+    out.push({k:'delivered', who: who(r.editor), t:`Fill in "Date it was delivered" (${String(r.editor).trim()})`});
   if (r._ns === 'posted' && r._date && r._date > TODAY) out.push({k:'posted-future', t:'Marked as posted, but the posting date is in the future'});
   return out;
 }

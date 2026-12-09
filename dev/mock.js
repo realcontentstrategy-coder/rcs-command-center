@@ -38,7 +38,7 @@
     filmado: ['Gravado', 'To edit'], a_gravar: ['A gravar', 'To record'], roteiro: ['Roteiro', 'Script'], ideia: ['Ideia', 'Banco de ideias'],
     outros: ['Cancelado'],
   };
-  const EDITORS = ['Editor Teste A', 'Editor Teste B', 'Editor Teste C'];
+  const EDITORS = ['Editor Teste A', 'Editor Teste B', 'Editor Teste C', 'Teste A Sobrenome'];   // the last one is the same person as A written another way (People joins them)
   const TOPICS = ['3 erros comuns', 'Bastidores da semana', 'Pergunta do seguidor', 'Antes e depois', 'Mito ou verdade', 'Dica rápida',
     'Tour pelo espaço', 'Tendência do mês', 'Passo a passo', 'Depoimento (fictício)', 'Lista de checagem', 'Resposta a comentário'];
   const CATEGORIES = { ideia: '', roteiro: '', a_gravar: '', filmado: '', em_edicao: '', revisao_interna: '', aguardando_cliente: '', aprovado: '', agendado: '', postado: '', outros: '' };
@@ -116,6 +116,11 @@
       { ...t(8, '[teste] Organizar pastas Scripts Docs', 'Mony', 'Geral', 4, 'todo'), area: 'process', start: ymd(add(today, 1)) },
     ];
   }
+  // fake people (same shape as Pessoas.gs); editors of the fake data are left out so the "names without a person" list has work
+  const PEOPLE_KEY = 'rcs_mock_people_v1';
+  const loadPeople = () => { try { const v = JSON.parse(localStorage.getItem(PEOPLE_KEY)); if (Array.isArray(v)) return v; } catch {}
+    const p = (id, name, short, role, clients) => ({ id, name, short, role, clients, aliases: [], email: '', active: true, notes: '', updated: '' });
+    return [p('p_leo','Leo','Leo','admin',[]), p('p_let','Letícia','Let','admin',['rcs']), p('p_mony','Mony','Mony','manager',['wewrapit','mbtax','dzap','pritcf']), p('p_flavia','Flávia','Flávia','manager',['lakehouse','miguel','onpod'])]; };
   const loadTasks = () => { try { const v = JSON.parse(localStorage.getItem(TASKS_KEY)); if (Array.isArray(v)) return v; } catch {} const s = seedTasks(); saveTasks(s); return s; };
   const saveTasks = list => localStorage.setItem(TASKS_KEY, JSON.stringify(list));
   function clean(t) {
@@ -178,7 +183,7 @@
   async function handleRaw(action, p) {
     if (!p.pw) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
-    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
+    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
       case 'admin_ping': await wait(150); return { ok: true, admin: true };
       case 'finance_config': await wait(150); return { ok: true, name: 'Finance (fake)' };
@@ -194,7 +199,16 @@
         return { ok: true, finance: { at: new Date().toISOString(), url: 'https://docs.google.com/spreadsheets/', rows, missing: [] } };
       }
       case 'ping': await wait(150); return { ok: true };
-      case 'data': await wait(400); return { ok: true, data: data(), tasks: loadTasks(), ai: aiState };
+      case 'data': await wait(400); return { ok: true, data: data(), tasks: loadTasks(), ai: aiState, people: loadPeople().map(({email, notes, ...x}) => x) };
+      case 'people_admin': await wait(150); return { ok: true, people: loadPeople() };
+      case 'person_save': {
+        await wait(200); const q = p.person || {}; if (!String(q.name || '').trim()) return { ok: false, error: 'Name is required' };
+        const list = loadPeople(), arr = v => (Array.isArray(v) ? v : String(v || '').split(/[;,]/)).map(x => String(x).trim()).filter(Boolean);
+        const o = { id: q.id && list.some(x => x.id === q.id) ? q.id : 'p' + Date.now(), name: q.name.trim(), short: String(q.short || '').trim(), role: q.role || 'other',
+          clients: arr(q.clients), aliases: arr(q.aliases), email: String(q.email || ''), active: q.active !== false, notes: String(q.notes || ''), updated: new Date().toISOString() };
+        const i = list.findIndex(x => x.id === o.id); if (i >= 0) list[i] = o; else list.push(o);
+        localStorage.setItem(PEOPLE_KEY, JSON.stringify(list)); return { ok: true, person: o };
+      }
       case 'tasks': await wait(150); return { ok: true, tasks: loadTasks(), ai: aiState };
       case 'task_add': {
         await wait(150); const c = clean(p.task || {}); if (!c.text) return { ok: false, error: 'Atividade sem texto' };

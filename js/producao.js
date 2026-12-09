@@ -14,7 +14,7 @@ const prodSources = () => SOURCES.filter(s => !s.off && inView(s));
 // 'am' = the client's account manager; 'editor' = the video's editor (not a team column).
 const PROD_OWNER = {'Idea':'am', 'Need to create script':'am', 'Script - for approval':'Let', 'To record':'Let',
   'Recorded':'editor', 'To edit':'editor', 'Change':'editor', 'Edited':'Let', 'Approved - RCS':'am', 'Approved':'am', 'Scheduled':'am'};
-function prodOwner(it){ const w = PROD_OWNER[it.col]; return w === 'am' ? it.src.am : w === 'editor' ? String(it.r.v.editor || '').trim() : w || ''; }
+function prodOwner(it){ const w = PROD_OWNER[it.col]; return w === 'am' ? it.src.am : w === 'editor' ? who(it.r.v.editor) : w || ''; }
 
 // all = every loaded client, ignoring the board's filters (used by Tasks)
 function prodItems(all){
@@ -26,7 +26,7 @@ function prodItems(all){
     if (p.startsWith('am:') && src.am !== p.slice(3)) return;
     d.rows.forEach(r => {
       const col = PROD_INTO[r.v.status] || r.v.status; if (!PROD_COLS.includes(col)) return;
-      if (p.startsWith('ed:') && norm(r.v.editor) !== norm(p.slice(3))) return;
+      if (p.startsWith('ed:') && who(r.v.editor) !== p.slice(3)) return;
       if (p.startsWith('who:') && prodOwner({col, src, r}) !== p.slice(4)) return;
       const title = r.v.type || r.v.category || String(r.v.script || '').split('\n')[0] || `Row ${r.row}`;
       if (q && !norm([title, r.v.editor, r.v.script, src.name].join(' ')).includes(q)) return;
@@ -71,7 +71,7 @@ function fillBoardFilters(){
   if (![...$('prod-client').options].some(o => o.value === PROD.client)) PROD.client = '__all';
   $('prod-client').value = PROD.client;
   const ams = [...new Set(prodSources().map(s => s.am).filter(Boolean))];
-  const eds = [...new Set(Object.values(CAL.data).flatMap(d => d.rows.map(r => String(r.v.editor || '').trim())).filter(Boolean))].sort();
+  const eds = [...new Set(Object.values(CAL.data).flatMap(d => d.rows.map(r => who(r.v.editor))).filter(Boolean))].sort();
   if (PROD.person.startsWith('ed:') && !eds.includes(PROD.person.slice(3))) eds.push(PROD.person.slice(3));
   $('prod-person').innerHTML = '<option value="">Everyone</option>' +
     `<optgroup label="Responsible now">${TEAM.map(a => `<option value="who:${esc(a)}">${esc(a)}</option>`).join('')}</optgroup>` +

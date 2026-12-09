@@ -13,7 +13,7 @@ async function loadPayout(refresh){
 }
 function payoutByEditor(){
   const by = {};
-  (PAYOUT.data?.items || []).forEach(it => { const e = by[it.editor] || (by[it.editor] = {topay: [], nodate: [], paid: []}); e[it.state].push(it); });
+  (PAYOUT.data?.items || []).forEach(it => { const ek = who(it.editor), e = by[ek] || (by[ek] = {topay: [], nodate: [], paid: []}); e[it.state].push(it); });
   return by;
 }
 function lastPayout(paid){

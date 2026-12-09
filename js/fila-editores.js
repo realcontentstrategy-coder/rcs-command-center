@@ -6,13 +6,13 @@ function fillSelect(id, values){
 }
 function buildFilters(){
   fillSelect('f-client', [...new Set(ROWS.map(r => r._client))]);
-  fillSelect('f-editor', [...new Set(ROWS.map(r => String(r.editor||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en')));
+  fillSelect('f-editor', [...new Set(ROWS.map(r => who(r.editor)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en')));
 }
 function renderQueue(){
   const fc = $('f-client').value, fe = VIEW.role === 'editor' ? VIEW.who : $('f-editor').value, fs = $('f-status').value, q = norm($('f-search').value);
   let rows = fs === 'issues' ? ROWS.filter(r => rowIssues(r).length) : ROWS.filter(r => !isDone(r));
   if (fc) rows = rows.filter(r => r._client === fc);
-  if (fe) rows = rows.filter(r => String(r.editor||'').trim() === fe);
+  if (fe) rows = rows.filter(r => who(r.editor) === fe);
   if (q) rows = rows.filter(r => norm([r._client, r.editor, r.title, r.category, r.status, statusEn(r.status)].join(' ')).includes(q));
   if (['overdue','crit','soon','ok'].includes(fs)) rows = rows.filter(r => urgencyOf(r) === fs);
   else if (fs === 'blocked') rows = rows.filter(isBlocked);
@@ -22,7 +22,7 @@ function renderQueue(){
   $('queue-table').innerHTML = rows.length ? fullTable(rows, true) : `<div class="empty-state">${ALL.length ? 'No content with these filters' : 'Loading the sheets…'}</div>`;
 }
 let openEditor = null;
-const edName = r => String(r.editor||'').trim() || '(No editor)';
+const edName = r => who(r.editor) || '(No editor)';
 // O editor responde pelo que está em Gravado/Em edição (prazo = data de entrega, ou a de postagem se não houver).
 // Vídeo já entregue não conta como atraso dele; se faltar a data em que entregou, vira "A preencher".
 const fillIssue = r => rowIssues(r).some(x => x.k === 'delivered');

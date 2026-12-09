@@ -11,7 +11,7 @@ function aiInput(){
 - next 7 days: ${c.next7.length}; undated backlog: ${c.backlog.length}; in internal review: ${c.toApprove.length}; with the client for approval: ${c.withClient.length}
 - no raw footage (${c.blocked.length}): ${ex(c.blocked,3)}; no editor: ${c.noEd.length}${c.payDelay!=null ? `\n- next payment: ${c.payDelay>0 ? c.payDelay+' days later than planned' : 'on time'}` : ''}`);
   });
-  const ed = {}; ROWS.filter(r => EDIT_STAGES.includes(r._ns)).forEach(r => { const n = String(r.editor||'').trim() || '(no editor)'; ed[n] = (ed[n]||0)+1; });
+  const ed = {}; ROWS.filter(r => EDIT_STAGES.includes(r._ns)).forEach(r => { const n = who(r.editor) || '(no editor)'; ed[n] = (ed[n]||0)+1; });
   const issues = ROWS.flatMap(r => rowIssues(r).map(x => `- ${r._client}: "${titleOf(r).slice(0,50)}" → ${x.t}`)).slice(0, 15).join('\n');
   const tasks = TASKS.filter(t => t.status !== 'done').map(t => `- ${areaOf(t) === 'process' ? '[process & tech, decide with the team] ' : areaOf(t) ? '[' + AREA[areaOf(t)].l + '] ' : ''}[${t.owner}] ${clientLabel(t.client)}: ${t.text}${t.due ? ' (due '+t.due+')' : ''}`).join('\n');
   return `You are the operations manager of RCS, a short-form video agency for social media. Today is ${TODAY.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', year:'numeric'})}.
