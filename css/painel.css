@@ -399,3 +399,11 @@ body:not([data-role=all]) .nav-tab[data-view=contracts]{display:none}
 .appr-main a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .appr-who{font-size:12px;color:var(--fg2);white-space:nowrap}
 .appr-empty{font-size:12px;padding:8px 0}
+
+/* cycle close (step 7) */
+.close-strip{margin:0 0 12px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg2);font-size:13px}
+.cl-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:6px 0;border-top:1px solid var(--border);margin-top:6px}
+.cl-name{font-weight:600;min-width:170px}
+.cl-step{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--bg3);color:var(--fg2)}
+.cl-step.ok{background:color-mix(in srgb,var(--green,#11734b) 14%,var(--bg2));color:var(--fg)}
+.cl-step.late{background:color-mix(in srgb,var(--red) 14%,var(--bg2));color:var(--red);font-weight:600}

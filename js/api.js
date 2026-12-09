@@ -6,7 +6,7 @@ const CAT_TO_STAGE = {ideia:'idea', roteiro:'script', a_gravar:'torecord', filma
   aguardando_cliente:'client', aprovado:'approved', agendado:'scheduled', postado:'posted', outros:'canceled'};
 
 // Admin actions carry the admin password (kept only for this browser tab) and always go by POST, never in the URL.
-const ADMIN_ACTIONS = ['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save'];
+const ADMIN_ACTIONS = ['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice'];
 let APW = sessionStorage.getItem('rcs_apw') || '';
 async function api(action, params = {}, post = false){
   let j;
@@ -30,7 +30,7 @@ async function loadAll(refresh){
   scheduleBuild();
   try {
     const j = await api('data', refresh ? {refresh:'1'} : {});
-    if (j.people) setPeople(j.people); if (j.contracts) setContracts(j.contracts); applyData(j.data); setTasks(j.tasks); if (j.ai) AI = j.ai;
+    if (j.people) setPeople(j.people); if (j.contracts) setContracts(j.contracts); if (j.cycles) CYCLES = j.cycles; applyData(j.data); setTasks(j.tasks); if (j.ai) AI = j.ai;
   } catch (e) {
     if (e.code === 'bad_password' || e.code === 'no_password') { showLogin(e.message); }
     SOURCES.forEach(s => { if (STATE[s.key].state === 'loading') STATE[s.key] = {...STATE[s.key], state: STATE[s.key].rows?.length ? 'ok' : 'err', error: e.message}; });

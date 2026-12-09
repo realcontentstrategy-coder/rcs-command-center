@@ -152,7 +152,8 @@ function buildOverview(){
   const aheadList = act.filter(s => STATE[s.key].rows?.length).map(s => ({s, a: contentAhead(s)}));
   const aheadOf = Object.fromEntries(aheadList.map(x => [x.s.key, x.a]));
   $('ahead-box').innerHTML = aheadStrip(aheadList);
-  if (act.every(s => STATE[s.key].state !== 'loading')) ensureAheadTasks(aheadList);
+  const closing = closingList(act); $('close-box').innerHTML = closeStrip(closing);
+  if (act.every(s => STATE[s.key].state !== 'loading')) { ensureAheadTasks(aheadList); ensureCloseTasks(closing); }
   $('clist').innerHTML = head + act.map(s => {
     const st = STATE[s.key];
     if (!st.rows?.length) return `<div class="crow" style="cursor:default"><span><span class="nm">${esc(s.name)}</span></span><span class="${st.state==='err'?'red':'muted'}" style="grid-column:2/-1;font-size:12px">${st.state==='err'?esc(st.error):'Loading…'}</span></div>`;

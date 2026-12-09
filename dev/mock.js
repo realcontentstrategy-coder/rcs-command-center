@@ -125,6 +125,9 @@
   const loadPeople = () => { try { const v = JSON.parse(localStorage.getItem(PEOPLE_KEY)); if (Array.isArray(v)) return v; } catch {}
     const p = (id, name, short, role, clients) => ({ id, name, short, role, clients, aliases: [], email: '', active: true, notes: '', updated: '' });
     return [p('p_leo','Leo','Leo','admin',[]), p('p_let','Letícia','Let','admin',['rcs']), p('p_mony','Mony','Mony','manager',['wewrapit','mbtax','dzap','pritcf']), p('p_flavia','Flávia','Flávia','manager',['lakehouse','miguel','onpod'])]; };
+  // fake cycle close dates (same shape as Ciclos.gs)
+  const CYCLES_KEY = 'rcs_mock_cycles_v1';
+  const loadCycles = () => { try { const v = JSON.parse(localStorage.getItem(CYCLES_KEY)); if (Array.isArray(v)) return v; } catch {} return []; };
   // fake contracts (same shape as Contratos.gs)
   const CONTRACTS_KEY = 'rcs_mock_contracts_v1';
   const loadContracts = () => { try { const v = JSON.parse(localStorage.getItem(CONTRACTS_KEY)); if (Array.isArray(v)) return v; } catch {}
@@ -193,7 +196,7 @@
   async function handleRaw(action, p) {
     if (!p.pw) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
-    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
+    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
       case 'admin_ping': await wait(150); return { ok: true, admin: true };
       case 'finance_config': await wait(150); return { ok: true, name: 'Finance (fake)' };
@@ -209,7 +212,12 @@
         return { ok: true, finance: { at: new Date().toISOString(), url: 'https://docs.google.com/spreadsheets/', rows, missing: [] } };
       }
       case 'ping': await wait(150); return { ok: true };
-      case 'data': await wait(400); return { ok: true, data: data(), tasks: loadTasks(), ai: aiState, people: loadPeople().map(({email, notes, ...x}) => x), contracts: loadContracts().map(({notes, end_reason, ...x}) => x) };
+      case 'data': await wait(400); return { ok: true, data: data(), tasks: loadTasks(), ai: aiState, people: loadPeople().map(({email, notes, ...x}) => x), contracts: loadContracts().map(({notes, end_reason, ...x}) => x), cycles: loadCycles() };
+      case 'cycle_report': case 'cycle_invoice': {
+        await wait(200); const list = loadCycles(), step = action === 'cycle_report' ? 'report' : 'invoice';
+        let c = list.find(x => x.key === p.key && x.cycle === Number(p.cycle)); if (!c) { c = { key: p.key, cycle: Number(p.cycle), report: '', invoice: '' }; list.push(c); }
+        c[step] = p.date || ''; c.updated = new Date().toISOString(); localStorage.setItem(CYCLES_KEY, JSON.stringify(list)); return { ok: true, cycle: c };
+      }
       case 'contracts_admin': await wait(150); return { ok: true, contracts: loadContracts() };
       case 'contract_save': {
         await wait(200); const q = p.contract || {}; if (!q.client) return { ok: false, error: 'Client is required' };
