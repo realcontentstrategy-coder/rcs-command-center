@@ -4,7 +4,7 @@ function timelineCard(s, ctx){
   const c = clientStats(s);
   const fact = (l, v, cls='') => `<span>${l} <b class="${cls}">${v}</b></span>`;
   const cyc = c.cy ? `<select class="sel cyc" data-cyc="${esc(s.key)}" aria-label="Cycle">${c.cy.list.map(x => `<option value="${x.k}" ${x===c.cy.sel?'selected':''}>${ord(x.k)} cycle${x===c.cy.cur?' (current)':''}</option>`).join('')}</select> <b>${c.cy.sel.rows.length}/${c.cy.n}</b>${!c.cy.isCur && c.cy.sel.rows.length ? ` <span class="faint">${fmtDate(c.cy.sel.rows[0]._date)}–${fmtDate(c.cy.sel.rows[c.cy.sel.rows.length-1]._date)}</span>` : ''}` : fact('This month', c.postedMonth);
-  const lateFirst = c.cm?.first ? Math.round((c.cm.first - addDays(c.cm.d0,28))/DAY) : null;
+  const lateFirst = c.cm?.first ? Math.round((c.cm.first - addDays(c.cm.d0, c.cm.prep))/DAY) : null;
   const facts = [
     cyc,
     fact('Late', c.overdue.length, c.overdue.length?'red':''),
@@ -93,11 +93,11 @@ function drawTimeline(box){
     L(yPay, 'Payments', 'Pay.');
   } else if (m) {
     L(yPlan, 'Plan', 'Plan');
-    seg(m.d0, addDays(m.d0,28), yPlan, GREY, .3, 'prep');
-    [1,2,3].forEach(i => seg(addDays(m.d0, i===1 ? 28 : 30*i), addDays(m.d0, 30*(i+1)), yPlan, GREY, .65, 'cycle '+i));
+    seg(m.d0, addDays(m.d0, m.prep), yPlan, GREY, .3, 'prep');
+    m.pay.slice(1).forEach((p, i) => seg(i ? m.pay[i].plan : addDays(m.d0, m.prep), p.plan, yPlan, GREY, .65, 'cycle '+(i+1)));
     L(yReal, 'Actual', 'Actual');
     const p2 = m.pay[1].proj;
-    [[m.d0, m.first || TODAY, 'prep', .3], [m.first || TODAY, p2, 'cycle 1'], [p2, addDays(p2,30), 'cycle 2'], [addDays(p2,30), addDays(p2,60), 'cycle 3']]
+    [[m.d0, m.first || TODAY, 'prep', .3], [m.first || TODAY, p2, 'cycle 1'], ...m.pay.slice(2).map((p, i) => [m.pay[i+1].proj, p.proj, 'cycle '+(i+2)])]
       .forEach(([a,b,l,op]) => seg(a, b, yReal, DARK, op ?? (a < TODAY ? .85 : .3), l));
     L(yPay, 'Payments', 'Pay.');
   }

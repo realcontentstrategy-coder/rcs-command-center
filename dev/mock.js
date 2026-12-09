@@ -121,6 +121,12 @@
   const loadPeople = () => { try { const v = JSON.parse(localStorage.getItem(PEOPLE_KEY)); if (Array.isArray(v)) return v; } catch {}
     const p = (id, name, short, role, clients) => ({ id, name, short, role, clients, aliases: [], email: '', active: true, notes: '', updated: '' });
     return [p('p_leo','Leo','Leo','admin',[]), p('p_let','Letícia','Let','admin',['rcs']), p('p_mony','Mony','Mony','manager',['wewrapit','mbtax','dzap','pritcf']), p('p_flavia','Flávia','Flávia','manager',['lakehouse','miguel','onpod'])]; };
+  // fake contracts (same shape as Contratos.gs)
+  const CONTRACTS_KEY = 'rcs_mock_contracts_v1';
+  const loadContracts = () => { try { const v = JSON.parse(localStorage.getItem(CONTRACTS_KEY)); if (Array.isArray(v)) return v; } catch {}
+    const c = (client, status, signed, model, size, paid) => ({ id: 'c_' + client, client, status, signed, model, size, prep_days: 28, cycle_days: 30, cycles: null, research: false, posts_by: '', paid: paid || [], end: '', end_reason: '', notes: '' });
+    return [c('lakehouse','active','2026-09-01','batch',12), c('miguel','active','2026-09-02','batch',10), c('onpod','active','2026-09-26','batch',20),
+      c('wewrapit','active','2026-10-05','monthly',20,['2026-10-05','2026-11-05']), c('mbtax','active','','batch',20), c('pritcf','ending','','batch',null), c('dzap','ended','','batch',null)]; };
   const loadTasks = () => { try { const v = JSON.parse(localStorage.getItem(TASKS_KEY)); if (Array.isArray(v)) return v; } catch {} const s = seedTasks(); saveTasks(s); return s; };
   const saveTasks = list => localStorage.setItem(TASKS_KEY, JSON.stringify(list));
   function clean(t) {
@@ -183,7 +189,7 @@
   async function handleRaw(action, p) {
     if (!p.pw) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
-    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
+    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
       case 'admin_ping': await wait(150); return { ok: true, admin: true };
       case 'finance_config': await wait(150); return { ok: true, name: 'Finance (fake)' };
@@ -199,7 +205,16 @@
         return { ok: true, finance: { at: new Date().toISOString(), url: 'https://docs.google.com/spreadsheets/', rows, missing: [] } };
       }
       case 'ping': await wait(150); return { ok: true };
-      case 'data': await wait(400); return { ok: true, data: data(), tasks: loadTasks(), ai: aiState, people: loadPeople().map(({email, notes, ...x}) => x) };
+      case 'data': await wait(400); return { ok: true, data: data(), tasks: loadTasks(), ai: aiState, people: loadPeople().map(({email, notes, ...x}) => x), contracts: loadContracts().map(({notes, end_reason, ...x}) => x) };
+      case 'contracts_admin': await wait(150); return { ok: true, contracts: loadContracts() };
+      case 'contract_save': {
+        await wait(200); const q = p.contract || {}; if (!q.client) return { ok: false, error: 'Client is required' };
+        const list = loadContracts(), num = v => v === '' || v == null ? null : Number(v);
+        const o = { ...q, id: q.id && list.some(x => x.id === q.id) ? q.id : 'c' + Date.now(), size: num(q.size), prep_days: num(q.prep_days) ?? 28, cycle_days: num(q.cycle_days) || 30, cycles: num(q.cycles),
+          paid: (Array.isArray(q.paid) ? q.paid : String(q.paid || '').split(/[;,\s]+/)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort(), research: !!q.research, updated: new Date().toISOString() };
+        const i = list.findIndex(x => x.id === o.id); if (i >= 0) list[i] = o; else list.push(o);
+        localStorage.setItem(CONTRACTS_KEY, JSON.stringify(list)); return { ok: true, contract: o };
+      }
       case 'people_admin': await wait(150); return { ok: true, people: loadPeople() };
       case 'person_save': {
         await wait(200); const q = p.person || {}; if (!String(q.name || '').trim()) return { ok: false, error: 'Name is required' };

@@ -31,6 +31,7 @@ $('nav-tabs').addEventListener('click', e => {
   if (b.dataset.view === 'calendar' && !CAL.data[CAL.key]) loadCalendar(false);
   if (b.dataset.view === 'finance' && !FIN.data) loadFinance();
   if (b.dataset.view === 'people') { renderPeople(); if (!PP.list) loadPeopleAdmin(); }
+  if (b.dataset.view === 'contracts') { renderContracts(); if (!CT.list) loadContractsAdmin(); }
   if (b.dataset.view === 'tasks') { if (tMode === 'production') openBoard(); else if (prodFor.size) loadBoard(false, true); }
 });
 document.addEventListener('click', e => {

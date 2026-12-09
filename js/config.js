@@ -16,8 +16,8 @@ const SOURCES = [
 SOURCES.forEach(s => s.color = '#57606a');
 SOURCES.push({key:'leticia', name:'Leticia', am:'Let', target:0, gids:{}, off:true});
 const OTHER_CLIENTS = ['Hacene','LeticiainOttawa','Leticiaamsantos','Geral'];
-const CONTRACTS = { lakehouse:{d0:'2026-09-01', n:12}, miguel:{d0:'2026-09-02', n:10}, onpod:{d0:'2026-09-26', n:20},
-  wewrapit:{d0:'2026-10-05', n:20, monthly:true, paid:['2026-10-05','2026-11-05']} };
+// filled by setContracts (js/contratos.js) from the "Contratos" tab: {key: {d0, n, monthly, paid, prep, cyc, cycles, ...}}
+const CONTRACTS = {};
 
 // etapas de produção: uma escala única para todos os clientes
 const STAGES = [

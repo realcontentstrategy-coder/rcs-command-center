@@ -8,7 +8,7 @@
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/painel.css?v=31">
+<link rel="stylesheet" href="css/painel.css?v=32">
 </head>
 <body data-role="all">
 
@@ -24,6 +24,7 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
       <button class="nav-tab" data-view="queue">Queue</button>
       <button class="nav-tab" data-view="editors">Editors</button>
       <button class="nav-tab admin-only" data-view="people">People</button>
+      <button class="nav-tab admin-only" data-view="contracts">Contracts</button>
       <button class="nav-tab admin-only" data-view="finance">Finance</button>
     </div>
     <div class="cmdbar-actions">
@@ -123,6 +124,12 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
     <div id="people-body"></div>
   </div>
 
+  <div class="view" id="view-contracts">
+    <div class="section-head"><h2>Contracts</h2><span class="muted" style="font-size:12px">Admin only · dates and volumes, never amounts</span>
+      <button class="btn-sm btn-primary" id="contracts-add" type="button" style="margin-left:auto">Add contract</button></div>
+    <div id="contracts-body"></div>
+  </div>
+
   <div class="view" id="view-finance">
     <div class="section-head"><h2>Finance</h2><span class="muted" style="font-size:12px">Admin only · read from the finance sheet, nothing is saved in the browser</span>
       <select class="filter-select" id="fin-year" aria-label="Year" style="margin-left:auto"></select>
@@ -143,6 +150,30 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
+<div class="overlay" id="contract-modal" hidden>
+  <form class="modal" id="contract-form" style="width:min(600px,100%)" autocomplete="off">
+    <h3 id="contract-title" style="margin:0 0 10px">Contract</h3>
+    <div class="tm-grid">
+      <label>Client<select class="inp" id="cf-client"></select></label>
+      <label>Status<select class="inp" id="cf-status"><option value="active">Active</option><option value="paused">Paused</option><option value="ending">Ending</option><option value="ended">Ended</option></select></label>
+      <label>Day zero (signature)<input class="inp" type="date" id="cf-signed"></label>
+      <label>Model<select class="inp" id="cf-model"><option value="batch">Per batch (paid when the batch is posted)</option><option value="monthly">Monthly</option></select></label>
+      <label>Videos per cycle<input class="inp" type="number" min="0" id="cf-size"></label>
+      <label>Cycles <span class="faint">(blank = open)</span><input class="inp" type="number" min="0" id="cf-cycles"></label>
+      <label>Prep days before the 1st post<input class="inp" type="number" min="0" id="cf-prep"></label>
+      <label>Days per cycle<input class="inp" type="number" min="1" id="cf-cycle"></label>
+      <label>Who posts<select class="inp" id="cf-posts"><option value="">—</option><option value="rcs">RCS directly</option><option value="client">The client</option><option value="ghl">GoHighLevel</option></select></label>
+      <label>End date<input class="inp" type="date" id="cf-end"></label>
+    </div>
+    <label class="chk" style="margin:6px 0"><input type="checkbox" id="cf-research"> Paid research phase in the first month</label>
+    <label class="cm-wide">Payments received <span class="faint">(dates only, in order: the 1st is the one at signature; YYYY-MM-DD, separate with ;)</span>
+      <span style="display:flex;gap:6px"><input class="inp" id="cf-paid" placeholder="2026-10-05; 2026-11-05" style="flex:1"><button class="btn-sm" id="cf-paid-today" type="button">+ today</button></span></label>
+    <label class="cm-wide">Why it ended <span class="faint">(admin only)</span><input class="inp" id="cf-reason"></label>
+    <label class="cm-wide">Notes <span class="faint">(admin only, never amounts)</span><textarea class="inp" id="cf-notes" rows="2"></textarea></label>
+    <div class="muted" id="cf-msg" style="font-size:12px;min-height:16px"></div>
+    <div class="modal-actions"><button class="btn-sm" id="cf-cancel" type="button">Cancel</button><button class="btn-sm btn-primary" id="cf-save" type="submit">Save</button></div>
+  </form>
+</div>
 <div class="overlay" id="person-modal" hidden>
   <form class="modal" id="person-form" style="width:min(520px,100%)" autocomplete="off">
     <h3 id="person-title" style="margin:0 0 10px">Person</h3>
@@ -248,21 +279,22 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
-<script src="js/config.js?v=31"></script>
-<script src="js/api.js?v=31"></script>
-<script src="js/montagem.js?v=31"></script>
-<script src="js/visao-geral.js?v=31"></script>
-<script src="js/linha-do-tempo.js?v=31"></script>
-<script src="js/fila-editores.js?v=31"></script>
-<script src="js/atividades.js?v=31"></script>
-<script src="js/calendar.js?v=31"></script>
-<script src="js/cartao.js?v=31"></script>
-<script src="js/producao.js?v=31"></script>
-<script src="js/payout.js?v=31"></script>
-<script src="js/admin.js?v=31"></script>
-<script src="js/pessoas.js?v=31"></script>
-<script src="js/financeiro.js?v=31"></script>
-<script src="js/ia.js?v=31"></script>
-<script src="js/app.js?v=31"></script>
+<script src="js/config.js?v=32"></script>
+<script src="js/api.js?v=32"></script>
+<script src="js/montagem.js?v=32"></script>
+<script src="js/visao-geral.js?v=32"></script>
+<script src="js/linha-do-tempo.js?v=32"></script>
+<script src="js/fila-editores.js?v=32"></script>
+<script src="js/atividades.js?v=32"></script>
+<script src="js/calendar.js?v=32"></script>
+<script src="js/cartao.js?v=32"></script>
+<script src="js/producao.js?v=32"></script>
+<script src="js/payout.js?v=32"></script>
+<script src="js/admin.js?v=32"></script>
+<script src="js/pessoas.js?v=32"></script>
+<script src="js/contratos.js?v=32"></script>
+<script src="js/financeiro.js?v=32"></script>
+<script src="js/ia.js?v=32"></script>
+<script src="js/app.js?v=32"></script>
 </body>
 </html>

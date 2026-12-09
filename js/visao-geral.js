@@ -16,27 +16,32 @@ function cyclesOf(s){
   return {n, list, cur, sel, isCur: sel === cur, posted};
 }
 function contractModel(key){
-  const k = CONTRACTS[key]; const d0 = parseDate(k.d0); const n = k.n;
+  const k = CONTRACTS[key]; const d0 = parseDate(k.d0); const n = k.n, prep = k.prep ?? 28, cyc = k.cyc || 30;
+  const paidD = (k.paid || []).map(parseDate);
   if (k.monthly) {
     const all = primaryRows(key).filter(r => r._date);
     const posted = all.filter(r => r._ns === 'posted').sort(byDate), pend = all.filter(r => r._ns !== 'posted').sort(byDate);
-    const paid = (k.paid || []).map(parseDate);
     const pay = [];
-    for (let i = 0; i < 12; i++) { const plan = new Date(d0.getFullYear(), d0.getMonth()+i, d0.getDate()); const pd = paid[i];
+    for (let i = 0; i < (k.cycles || 12); i++) { const plan = new Date(d0.getFullYear(), d0.getMonth()+i, d0.getDate()); const pd = paidD[i];
       pay.push({i:i+1, plan, proj: pd || (plan < TODAY ? TODAY : plan), paid: !!pd}); if (plan > addDays(TODAY, 40)) break; }
     const planAt = t => Math.max(0, (t - d0)/DAY/30*n);
-    return {d0, n, posted, pend, pay, planAt, monthly:true, first: posted[0]?._date || null};
+    return {d0, n, prep, cyc, posted, pend, pay, planAt, monthly:true, first: posted[0]?._date || null};
   }
   const all = primaryRows(key).filter(r => r._date);
   const posted = all.filter(r => r._ns === 'posted').sort(byDate);
   const pend = all.filter(r => r._ns !== 'posted').sort(byDate);
   const seq = posted.map(r => r._date).concat(pend.map(r => r._date < TODAY ? TODAY : r._date));
   let last = seq.length ? seq[seq.length-1] : TODAY;
-  while (seq.length < n) { last = addDays(last, Math.round(30/n)); seq.push(last); }
+  while (seq.length < n) { last = addDays(last, Math.round(cyc/n)); seq.push(last); }
   const p2 = seq[n-1] > TODAY ? seq[n-1] : TODAY;
-  const pay = [{i:1, plan:d0, proj:d0, paid:true}, {i:2, plan:addDays(d0,60), proj:p2}, {i:3, plan:addDays(d0,90), proj:addDays(p2,30)}, {i:4, plan:addDays(d0,120), proj:addDays(p2,60)}];
-  const planAt = t => { const x = (t - d0)/DAY; if (x <= 28) return 0; if (x <= 60) return (x-28)/32*n; return Math.min(n + (x-60)/30*n, 4*n); };
-  return {d0, n, posted, pend, pay, planAt, first: posted[0]?._date || null};
+  // payment 1 at signature, then one per batch: the first batch ends prep + one cycle + 2 days after day zero
+  // (28 + 32 = day 60, as the contracts count it), the next ones every cycle. Received dates replace the projection.
+  const first = prep + cyc + 2, nb = Math.min(k.cycles || 3, 12);
+  const pay = [{i:1, plan:d0, proj: paidD[0] || d0, paid:true}];
+  for (let b = 1; b <= nb; b++) { const plan = addDays(d0, first + (b-1)*cyc), pd = paidD[b];
+    pay.push({i:b+1, plan, proj: pd || addDays(p2, (b-1)*cyc), paid: !!pd}); }
+  const planAt = t => { const x = (t - d0)/DAY; if (x <= prep) return 0; if (x <= first) return (x-prep)/(first-prep)*n; return Math.min(n + (x-first)/cyc*n, nb*n); };
+  return {d0, n, prep, cyc, posted, pend, pay, planAt, first: posted[0]?._date || null};
 }
 function clientStats(s){
   const all = ALL.filter(r => r._key === s.key), rows = ROWS.filter(r => r._key === s.key);
@@ -55,7 +60,9 @@ function clientStats(s){
   let expected = null, payDelay = null, nextPay = null;
   if (cm && cy) {
     expected = Math.max(0, Math.min(cy.n, Math.round(cm.planAt(TODAY)) - (cy.cur.k-1)*cy.n));
-    nextPay = cm.monthly ? (cm.pay.find(p => !p.paid) || cm.pay[cm.pay.length-1]) : cm.pay[Math.min(cy.cur.k, 3)];
+    // per batch: the payment of the current cycle (as before), or the next one not received yet when it already came in
+    const bi = Math.min(cy.cur.k, cm.pay.length - 1);
+    nextPay = cm.monthly ? (cm.pay.find(p => !p.paid) || cm.pay[cm.pay.length-1]) : (cm.pay.slice(bi).find(p => !p.paid) || cm.pay[bi]);
     payDelay = Math.round((nextPay.proj - nextPay.plan)/DAY);
   }
   const tasks = TASKS.filter(t => t.status !== 'done' && t.client === s.name);
@@ -156,7 +163,7 @@ function buildOverview(){
       : `<span class="muted" style="font-size:12px">${c.postedMonth} this month</span>`;
     const open = expanded.has(s.key);
     return `<button class="crow" data-row="${esc(s.key)}" aria-expanded="${open}">
-      <span><span class="nm">${esc(s.name)}</span> <span class="am">${esc(s.am)}</span></span>
+      <span><span class="nm">${esc(s.name)}</span> <span class="am">${esc(s.am)}</span>${contractTag(s)}</span>
       <span>${tip(`<span class="st ${lvl}">${LEVEL_LABEL[lvl]}</span>`, tipTxt)}</span>
       <span class="c-cycle">${cyc}</span>
       <span class="n c-late ${c.overdue.length?'red':'faint'}">${c.overdue.length}</span>
