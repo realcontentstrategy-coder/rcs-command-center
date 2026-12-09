@@ -50,7 +50,8 @@ const CACHE_MINUTES = 15;
 // ============================================================
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (!p.action) return json(legacyData());           // painéis antigos
+  // the old no-action address returned every client's rows without a password: closed on 2026-12-09
+  if (!p.action) return json({ ok: false, code: "no_action", error: "Missing action." });
   if (ADMIN_ACTIONS.indexOf(p.action) >= 0) return json({ ok: false, code: "post_only", error: "Admin actions only by POST." });
   return json(handle(p.action, p, p.pw));
 }
