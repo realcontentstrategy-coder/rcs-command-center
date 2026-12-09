@@ -102,6 +102,8 @@ function handle(action, p, pw) {
       case "cycle_invoice": return { ok: true, cycle: markCycle(p.key, p.cycle, "invoice", p.date) };
       case "brand": return { ok: true, brand: brandProfile(p.key, false, p.refresh === "1" || p.refresh === true) };
       case "brand_admin": return { ok: true, brand: brandProfile(p.key, true, p.refresh === "1" || p.refresh === true) };
+      case "script_history": return { ok: true, versions: scriptVersions(p.key, p.row, p.title) };
+      case "script_log": return { ok: true, versions: scriptLog(p.key, p.row, p.title, p.text, p.prev) };
       case "bible": return { ok: true, ...bibleGet(p.key) };
       case "bible_save": return { ok: true, ...bibleSave(p.key, p.text, p.status) };
       case "bible_generate": return { ok: true, ...bibleGenerate(p.key, p.lang, p.dry) };

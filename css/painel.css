@@ -437,3 +437,15 @@ body[data-role=editor] .nav-tab[data-view=onboarding],body[data-role=client] .na
 .bible-doc h2{font-size:20px;margin:20px 0 8px}.bible-doc h3{font-size:16px;margin:18px 0 6px}.bible-doc h4{font-size:14px;margin:14px 0 4px}.bible-doc h5{font-size:13px;margin:10px 0 4px}
 .bible-doc p{margin:6px 0}.bible-doc ul,.bible-doc ol{margin:4px 0;padding-left:22px}.bible-doc mark{background:#fff3c4;padding:0 2px;border-radius:3px}
 .bible-ed{width:100%;min-height:60vh;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+/* script editor */
+.se{width:min(1100px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column}
+.se-title{margin:6px 0 10px;font-size:17px}
+.se-body{display:grid;grid-template-columns:1fr 240px;gap:16px;min-height:0;flex:1}
+.se-main{display:flex;flex-direction:column;min-height:0}
+.se-text{flex:1;min-height:52vh;font-size:15px;line-height:1.6;resize:vertical;padding:14px 16px}
+.se-stats{font-size:12px;margin-top:6px}
+.se-side{overflow:auto;max-height:60vh;border-left:1px solid var(--border);padding-left:14px}
+.se-v{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;font:inherit;font-size:12px;padding:7px 8px;border:1px solid transparent;border-radius:6px;background:none;cursor:pointer;color:var(--fg)}
+.se-v:hover{background:var(--bg3);border-color:var(--border)}
+.se-note{font-size:12px;padding:8px;border-radius:6px;background:color-mix(in srgb,var(--orange,#bc4c00) 10%,var(--bg2));margin-bottom:8px}
+@media (max-width:760px){.se-body{grid-template-columns:1fr}.se-side{border-left:0;padding-left:0;max-height:none}}

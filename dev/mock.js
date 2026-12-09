@@ -259,6 +259,11 @@
           c('edvid','Editing','Video editing guide (_edvid)','missing'), ...(adm ? [c('contract','Confidential','Signed contract','ok',1,{admin:true})] : [])];
         return { ok: true, brand: { at: new Date().toISOString(), folder: { name: '09 - Test client (12/M)', url: u }, checks, tops: [],
           naming: [{ now: 'Videos (by month)', template: 'Videos & Content' }], files: [{ path: 'Brand Assets', name: 'LOGO_test.png', url: u, type: 'image/png', updated: '2026-10-01' }] } }; }
+      case 'script_history': case 'script_log': { await wait(200); let all = []; try { all = JSON.parse(localStorage.getItem('rcs_mock_scripts_v1')) || []; } catch {}
+        if (action === 'script_log') { const vs = all.filter(x => x.key === p.key && x.row === p.row), last = vs.length ? vs[vs.length - 1].text : null, now = Date.now();
+          if (p.prev && p.prev !== last && p.prev !== p.text) all.push({ key: p.key, row: p.row, title: p.title, text: p.prev, source: 'sheet', at: new Date(now - 1000).toISOString() });
+          all.push({ key: p.key, row: p.row, title: p.title, text: p.text, source: 'panel', at: new Date(now).toISOString() }); localStorage.setItem('rcs_mock_scripts_v1', JSON.stringify(all)); }
+        return { ok: true, versions: all.filter(x => x.key === p.key && (x.row === p.row || x.title === p.title)).sort((a, b) => b.at.localeCompare(a.at)) }; }
       case 'bible': case 'bible_save': case 'bible_generate': { await wait(action === 'bible_generate' ? 1500 : 200); const o = onbLoad(); o.bibles = o.bibles || {};
         const l = o.links.find(x => x.key === p.key), out = () => ({ ok: true, eligible: !!(l && l.submitted), submitted: l ? l.submitted : '', versions: o.bibles[p.key] ? 1 : 0, bible: o.bibles[p.key] || null });
         if (action === 'bible_generate') { if (!l || !l.submitted) return { ok: false, error: 'Only for new clients who sent the onboarding form in the panel.' };

@@ -25,7 +25,8 @@ function openContent(key, row){
       inp = `<textarea class="inp" id="${id}" rows="${k === 'script' ? 8 : 4}" ${locked ? 'readonly title="This cell has a link inside the text: edit it in the sheet so the link is kept."' : ''}>${esc(v)}</textarea>`;
     }
     else inp = `<input class="inp" id="${id}" value="${esc(v)}" ${c.type === 'link' ? 'placeholder="https://…"' : ''}>`;
-    const open = (c.type === 'link' || c.type === 'long') && safeUrl(r.l[k]) ? ` <a href="${esc(safeUrl(r.l[k]))}" target="_blank" rel="noopener">open ↗</a>` : '';
+    const open = ((c.type === 'link' || c.type === 'long') && safeUrl(r.l[k]) ? ` <a href="${esc(safeUrl(r.l[k]))}" target="_blank" rel="noopener">open ↗</a>` : '')
+      + (k === 'script' ? ` <button class="btn-sm" type="button" id="cm-script-ed" title="Bigger editor with length and version history">Script editor</button>` : '');
     return `<label class="${c.type === 'long' ? 'cm-wide' : ''}">${esc(c.label)}${open}${CM.locked.has(k) ? ' <span class="faint">(edit in the sheet)</span>' : ''}${inp}</label>`;
   };
   const title = cols.type ? 'type' : 'category';
@@ -86,6 +87,11 @@ async function cmRowAction(action, arg){
 }
 $('cm-form').addEventListener('submit', saveContent);
 $('cm-close').addEventListener('click', closeContent);
+$('cm-fields').addEventListener('click', e => {
+  if (e.target.id !== 'cm-script-ed' || !CM) return;
+  if (Object.keys(cmPatch()).length) { cmMsg('Save or undo your changes in the card first.', true); return; }
+  openScript(CM.key, CM.row);
+});
 $('content-modal').addEventListener('click', e => { if (e.target.id === 'content-modal') closeContent(); });
 $('cm-rowtools').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
