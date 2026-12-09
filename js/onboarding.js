@@ -18,7 +18,7 @@ const ONB_STEPS = [
   {k: 'first_recording', l: 'First recording booked'},
 ];
 const isAdm = () => document.body.classList.contains('is-admin');
-const formUrl = tok => new URL('form.html#t=' + tok, location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '')).href;
+const formUrl = (tok, page) => new URL((page || 'form.html') + '#t=' + tok, location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '')).href;
 async function loadOnb(){
   try { ONB.data = (await api('onb_overview')).onb; } catch (err) { $('onb-body').innerHTML = `<div class="empty-state">Couldn't read: ${esc(err.message)}</div>`; return; }
   renderOnb(); if (ONB.key && !onbBrand(ONB.key)) loadBrand(ONB.key, false); if (ONB.key && !ONB.bible[ONB.key]) loadBible(ONB.key);
@@ -46,10 +46,10 @@ function renderOnb(){
       ${isAdm() ? '<button class="btn-sm" id="onb-new" type="button" style="margin-top:8px;width:100%">New client…</button>' : ''}</div>
     <div class="onb-main">${x ? `
       <h3 style="margin:0 0 10px">${esc(x.name)}</h3>
-      <div class="onb-link">${c.link ? `<b>Form link</b> ${c.link.active ? '<span class="cl-step ok">active</span>' : '<span class="cl-step">turned off</span>'}
+      <div class="onb-link">${c.link ? `<b>Client link</b> ${c.link.active ? '<span class="cl-step ok">active</span>' : '<span class="cl-step">turned off</span>'}
           <span class="faint">created ${d(c.link.created)}${c.link.opened ? ' · opened ' + d(c.link.opened) : ' · not opened yet'}${c.link.submitted ? ' · sent ' + d(c.link.submitted) : ''}</span>`
-        : '<b>Form link</b> <span class="faint">not created yet</span>'}
-        ${isAdm() ? `<span class="onb-link-act">${c.link ? `<button class="btn-sm" data-l="copy" type="button">Copy link</button><button class="btn-sm" data-l="${c.link.active ? 'off' : 'on'}" type="button">${c.link.active ? 'Turn off' : 'Turn on'}</button><button class="btn-sm" data-l="new" type="button" title="The old link stops working">New link</button>`
+        : '<b>Client link</b> <span class="faint">not created yet</span>'}
+        ${isAdm() ? `<span class="onb-link-act">${c.link ? `<button class="btn-sm" data-l="copy" type="button" title="Onboarding form">Copy form link</button><button class="btn-sm" data-l="copyc" type="button" title="Scripts to record, teleprompter and 'I recorded this'">Copy recording link</button><button class="btn-sm" data-l="${c.link.active ? 'off' : 'on'}" type="button">${c.link.active ? 'Turn off' : 'Turn on'}</button><button class="btn-sm" data-l="new" type="button" title="The old link stops working">New link</button>`
           : '<button class="btn-sm btn-primary" data-l="new" type="button">Create link</button>'}</span><span class="faint" id="onb-link-msg"></span>` : '<span class="faint">(admin creates and copies it)</span>'}</div>
       <div class="onb-steps">${steps.map(st => `<div class="onb-step ${st.done ? 'done' : ''} ${st.skip ? 'skip' : ''}" data-st="${st.k}">
         <span class="onb-ck">${st.done ? '✓' : st.skip ? '–' : ''}</span>
@@ -84,7 +84,7 @@ async function onbShowAnswers(){
 async function onbLinkAct(mode){
   const msg = t => { const m = $('onb-link-msg'); if (m) m.textContent = t; };
   try {
-    if (mode === 'copy') { const j = await api('onb_link_get', {key: ONB.key}); await navigator.clipboard.writeText(formUrl(j.link.token)); msg('Copied. Send it to the client.'); return; }
+    if (mode === 'copy' || mode === 'copyc') { const j = await api('onb_link_get', {key: ONB.key}); await navigator.clipboard.writeText(formUrl(j.link.token, mode === 'copyc' ? 'client.html' : '')); msg(mode === 'copyc' ? 'Recording link copied. Send it to the client.' : 'Form link copied. Send it to the client.'); return; }
     if (mode === 'new' && (ONB.data.clients || []).some(c => c.key === ONB.key && c.link) && !confirm('Create a new link? The current one stops working.')) return;
     const x = onbClients().find(y => y.key === ONB.key);
     const j = await api('onb_link', {key: ONB.key, name: x?.name, mode});

@@ -205,7 +205,7 @@
   // answers go through JSON like the real server, so the panel never shares objects with the fake data
   async function handle(action, p) { const out = await handleRaw(action, p); return out && JSON.parse(JSON.stringify(out)); }
   async function handleRaw(action, p) {
-    if (!p.pw && !['form_get', 'form_save'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
+    if (!p.pw && !['form_get', 'form_save', 'portal_get', 'portal_mark'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
     if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin', 'bible_generate'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
@@ -272,6 +272,15 @@
         if (action === 'bible_save') { if (!o.bibles[p.key]) return { ok: false, error: 'No draft yet' }; Object.assign(o.bibles[p.key], { text: p.text, status: p.status, by: 'team', updated: new Date().toISOString() }); }
         onbSave(o); return out(); }
       case 'onb_link_get': { await wait(100); const l = onbLoad().links.find(x => x.key === p.key); return { ok: true, link: l ? { token: l.token, active: l.active } : null }; }
+      case 'portal_get': case 'portal_mark': { await wait(300); const o = onbLoad(), l = o.links.find(x => x.token === p.t && x.active);
+        if (!l) return { ok: false, code: 'bad_link', error: "This link isn't valid anymore. Ask RCS for a new one." };
+        o.portal = o.portal || { scripts: [
+          { row: 11, title: 'S11_3 mistakes people make before moving', posting: '2026-12-15', script: 'Hook 1: Most people make this mistake before they even land.\n\nHook 2: If you are moving next year, watch this first.\n\nThe first mistake is waiting too long to plan your documents. Every month you wait is a month of stress later.\n\nThe second one is trusting advice from a stranger in a group chat.\n\nAnd the third: not asking a professional when your case is not simple.\n\nFollow for part two.' },
+          { row: 12, title: 'S12_What nobody tells you about week one', posting: '2026-12-18', script: 'Hook 1: Nobody tells you this about your first week.\n\nBody of the script goes here, a few lines long, so the teleprompter has something to scroll.' },
+          { row: 13, title: 'S13_Behind the scenes', posting: '', script: '' }], recent: [] };
+        if (action === 'portal_mark') { const P = o.portal, from = p.done !== false ? P.scripts : P.recent, to = p.done !== false ? P.recent : P.scripts, i = from.findIndex(x => x.row === p.row);
+          if (i < 0) return { ok: false, error: 'This video changed in the calendar. Reload the page.' }; const [s] = from.splice(i, 1); to.push({ ...s, at: new Date().toISOString() }); onbSave(o); return { ok: true, row: p.row }; }
+        onbSave(o); return { ok: true, name: l.name, ...o.portal }; }
       case 'form_get': case 'form_save': { await wait(300); const o = onbLoad(), l = o.links.find(x => x.token === p.t && x.active);
         if (!l) return { ok: false, code: 'bad_link', error: "This link isn't valid anymore. Ask RCS for a new one." };
         if (action === 'form_get') { if (!l.opened) { l.opened = new Date().toISOString(); onbSave(o); }

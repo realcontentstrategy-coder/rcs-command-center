@@ -72,7 +72,7 @@ function legacyData() {
 // properties (set by Leo/Letícia) on top of the team password; the panel sends it only by POST, never in the URL.
 const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark", "finance", "finance_config", "people_admin", "person_save", "contracts_admin", "contract_save", "status_plan", "status_test", "status_apply", "cycle_invoice", "onb_link", "onb_link_get", "onb_answers_admin", "onb_question_save", "onb_questions_admin", "brand_admin", "bible_generate"];
 // the client's onboarding page: no team password, only the secret token of that client (Onboarding.gs)
-const PUBLIC_ACTIONS = ["form_get", "form_save"];
+const PUBLIC_ACTIONS = ["form_get", "form_save", "portal_get", "portal_mark"];
 function adminCheck(apw) {
   const expected = PropertiesService.getScriptProperties().getProperty("ADMIN_PASSWORD");
   if (!expected) return { ok: false, code: "no_admin_password", error: "Set ADMIN_PASSWORD in the script properties." };

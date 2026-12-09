@@ -104,6 +104,8 @@ function handlePublic(action, p) {
   const link = onbByToken(p.t);
   if (!link) return { ok: false, code: "bad_link", error: "This link isn't valid anymore. Ask RCS for a new one." };
   try {
+    if (action === "portal_get") return { ok: true, ...portalGet(link) };
+    if (action === "portal_mark") return { ok: true, ...portalMark(link, p.row, p.title, p.done !== false) };
     if (action === "form_get") {
       const sh = onbLSheet(); if (!link.opened) sh.getRange(link._row, 7).setNumberFormat("@").setValue(new Date().toISOString());
       const ans = {}; onbRows(onbASheet(), ONB_A_COLS).forEach(a => { if (a.key === link.key) ans[a.qid] = a.answer; });
