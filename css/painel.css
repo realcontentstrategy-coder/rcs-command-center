@@ -259,7 +259,7 @@ table.cal-sheet .cal-in{height:26px;border:2px solid #1a73e8;border-radius:0;bac
 
 /* Production board: one card per content row, one column per status (colours of the sheet chips) */
 .prod-board{display:flex;gap:10px;overflow-x:auto;align-items:flex-start;padding-bottom:10px}
-.prod-col{flex:0 0 220px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;max-height:calc(100vh - 230px)}
+.prod-col{flex:0 0 220px;min-width:0;background:var(--bg3);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;max-height:calc(100vh - 230px)}
 .prod-col.drop-zone{outline:2px dashed var(--accent);outline-offset:-2px}
 .prod-col-h{display:flex;justify-content:space-between;gap:6px;padding:7px 10px;font-size:12px;font-weight:600;border-radius:7px 7px 0 0}
 .prod-col-h b{font-weight:700}
@@ -299,7 +299,7 @@ table.cal-sheet .cal-in{height:26px;border:2px solid #1a73e8;border-radius:0;bac
 .tcard .prod-title{cursor:pointer}
 .tcard.done .prod-title{text-decoration:line-through;color:var(--fg3)}
 .tcard.doing{border-color:var(--accent)}
-.tcard .t-desc{margin:0 0 0 22px}
+.tcard .t-desc{margin:0 0 0 22px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .tc-owner{font-size:11px}
 .area-tag{font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:9px}
 .pcard{background:var(--bg2);border:1px dashed var(--border);border-left:4px solid;border-radius:6px;padding:6px 8px;font-size:11.5px;cursor:pointer;display:flex;flex-direction:column;gap:3px}
