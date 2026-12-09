@@ -4,7 +4,7 @@
 // the content to Recorded in their calendar. The token stays in the URL hash, so it isn't sent to GitHub Pages.
 const C_API = 'https://script.google.com/macros/s/AKfycbwoiQpw0B0yMp-wPyxPj2SE9kSrDq8vBDlofYQMuzqsE_baQYhTw4PRslmnORXoehJzAQ/exec';   // same as js/api.js
 const TOKEN = (location.hash.match(/t=([a-f0-9]{64})/) || [])[1] || '';
-const C = {name: '', scripts: [], recent: [], cur: null};
+const C = {name: '', scripts: [], recent: [], approve: [], cur: null, open: {}, asking: null};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function call(action, params){
@@ -23,8 +23,20 @@ function render(){
     ${!done && s.script ? `<p class="c-prev">${esc(s.script)}</p>` : ''}
     <div class="c-acts">${done ? `<span class="c-meta" style="margin:0">Marked as recorded</span><button class="f-btn ghost" type="button" data-undo="${s.row}">Undo</button>`
       : `${s.script ? `<button class="f-btn" type="button" data-tp-open="${s.row}">Open teleprompter</button>` : ''}<button class="f-btn ghost" type="button" data-rec="${s.row}">I recorded this</button>`}</div></article>`;
-  $('c-main').innerHTML = `<section class="f-hero"><h1>${C.name ? esc(C.name) + ', ready' : 'Ready'} to record</h1>
-      <p>These are the videos waiting for you. Open the teleprompter, record, and mark each one when it's done so our team starts editing.</p></section>
+  const ap = s => `<article class="c-card c-ap" data-ap="${s.row}">
+    <h3>${esc(s.title)}</h3>
+    <p class="c-meta">${s.posting ? 'Posting ' + day(s.posting) + ' · ' : ''}${words(s.script)} words · about ${dur(s.script)}</p>
+    ${s.last && s.last.decision === 'changes' ? `<p class="c-last">You asked on ${day(s.last.at)}: “${esc(s.last.text)}”. This is the new version.</p>` : ''}
+    <div class="c-full ${C.open[s.row] ? 'open' : ''}">${esc(s.script)}</div>
+    ${C.open[s.row] ? '' : `<button class="c-more" type="button" data-more="${s.row}">Read the full script</button>`}
+    ${C.asking === s.row ? `<label class="c-ask">What should we change?<textarea id="c-ask-text" rows="4" placeholder="E.g. change the hook, this detail is wrong, use another example…"></textarea></label>
+      <div class="c-acts"><button class="f-btn" type="button" data-send="${s.row}">Send to RCS</button><button class="f-btn ghost" type="button" data-cancel="1">Cancel</button></div>`
+      : `<div class="c-acts"><button class="f-btn" type="button" data-approve="${s.row}">Approve</button><button class="f-btn ghost" type="button" data-ask="${s.row}">Ask for changes</button></div>`}</article>`;
+  const hero = C.approve.length && !C.scripts.length ? ['Scripts to approve', 'Read each script and approve it, or tell us what to change. Approved scripts move to your recording list.']
+    : [`${C.name ? esc(C.name) + ', ready' : 'Ready'} to record`, "These are the videos waiting for you. Open the teleprompter, record, and mark each one when it's done so our team starts editing."];
+  $('c-main').innerHTML = `<section class="f-hero"><h1>${hero[0]}</h1><p>${hero[1]}</p></section>
+    ${C.approve.length ? `<h2 class="c-h">Scripts to approve (${C.approve.length})</h2><div class="c-list">${C.approve.map(ap).join('')}</div>` : ''}
+    ${C.approve.length ? `<h2 class="c-h">To record (${C.scripts.length})</h2>` : ''}
     ${C.scripts.length ? `<div class="c-list">${C.scripts.map(s => card(s, false)).join('')}</div>`
       : `<div class="c-empty">Nothing to record right now. We'll let you know when new scripts are ready.</div>`}
     ${C.recent.length ? `<h2 class="c-h">Recorded in the last 2 days</h2><div class="c-list">${C.recent.map(s => card(s, true)).join('')}</div>` : ''}`;
@@ -32,7 +44,7 @@ function render(){
 async function load(){
   if (!TOKEN) { $('c-main').innerHTML = '<div class="f-error">This link is incomplete. Please use the full link RCS sent you.</div>'; return; }
   $('c-form-link').href = 'form.html#t=' + TOKEN;
-  try { const j = await call('portal_get', {}); if (!j.ok) throw new Error(j.error); Object.assign(C, {name: j.name, scripts: j.scripts, recent: j.recent}); render(); }
+  try { const j = await call('portal_get', {}); if (!j.ok) throw new Error(j.error); Object.assign(C, {name: j.name, scripts: j.scripts, recent: j.recent, approve: j.approve || []}); render(); }
   catch (e) { $('c-main').innerHTML = `<div class="f-error">${esc(e.message || "Couldn't open your scripts.")}</div>`; }
 }
 async function mark(row, done){
@@ -98,5 +110,23 @@ document.addEventListener('click', e => {
   if (o) tpOpen(Number(o.dataset.tpOpen));
   if (r) { if (r.dataset.tpDone) tpClose(); mark(Number(r.dataset.rec), true); }
   if (u) mark(Number(u.dataset.undo), false);
+  const mo = e.target.closest('[data-more]'), a = e.target.closest('[data-approve]'), k = e.target.closest('[data-ask]'), sd = e.target.closest('[data-send]');
+  if (mo) { C.open[Number(mo.dataset.more)] = true; render(); }
+  if (k) { C.asking = Number(k.dataset.ask); C.open[C.asking] = true; render(); $('c-ask-text').focus(); }
+  if (e.target.closest('[data-cancel]')) { C.asking = null; render(); }
+  if (a) review(Number(a.dataset.approve), 'approve', '');
+  if (sd) review(Number(sd.dataset.send), 'changes', $('c-ask-text').value);
 });
+async function review(row, decision, comment){
+  const s = C.approve.find(x => x.row === row); if (!s) return;
+  if (decision === 'changes' && comment.trim().length < 3) { toast('Tell us what to change.'); return; }
+  document.querySelectorAll(`[data-ap="${row}"] button`).forEach(b => b.disabled = true);
+  try {
+    const j = await call('portal_review', {row, title: s.title, decision, comment}); if (!j.ok) throw new Error(j.error);
+    C.approve = C.approve.filter(x => x !== s); C.asking = null;
+    if (decision === 'approve') { C.scripts.push(s); toast('Approved. It is now on your recording list.'); }
+    else toast('Sent. Our team will adjust the script and send it back.');
+    render();
+  } catch (e) { toast(e.message || "Couldn't save."); load(); }
+}
 load();

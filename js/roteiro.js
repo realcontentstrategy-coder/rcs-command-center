@@ -5,6 +5,12 @@
 // shows up here and is kept as a version before the next one. Opens from the content card ("Script editor").
 const SE_WPM = 150;   // speaking pace used for the estimated length
 let SE = null;        // {key, row, title, base, versions}
+// what clients said on their scripts in the client area (approve / changes + comment), last 45 days
+let FEEDBACK = null;
+async function loadFeedback(){ try { FEEDBACK = (await api('client_feedback')).feedback; } catch { FEEDBACK = FEEDBACK || []; } renderBoard(); }
+const fbOf = (key, row) => (FEEDBACK || []).filter(f => f.key === key && f.row === row).sort((a, b) => b.at.localeCompare(a.at));
+// the latest client request for changes that the team hasn't answered yet (content still before the client's approval)
+const fbOpen = (key, r) => { const f = fbOf(key, r.row)[0]; return f && f.decision === 'changes' && ['Idea', 'Need to create script'].includes(statusEn(r.v.status)) ? f : null; };
 function seRow(){ const d = SE && CAL.data[SE.key]; return d && d.rows.find(x => x.row === SE.row); }
 function seStats(t){
   const words = (String(t).match(/\S+/g) || []).length, sec = Math.round(words / SE_WPM * 60);
@@ -25,14 +31,15 @@ async function openScript(key, row){
   seMsg($('se-text').readOnly ? 'This cell has a link inside the text: edit it in the sheet so the link is kept.' : '');
   $('se-hist').innerHTML = '<div class="faint">Loading history…</div>';
   $('script-modal').hidden = false; $('se-text').focus();
-  try { SE.versions = (await api('script_history', {key, row, title})).versions; } catch (err) { SE.versions = []; }
+  try { const [h] = await Promise.all([api('script_history', {key, row, title}), FEEDBACK ? null : loadFeedback()]); SE.versions = h.versions; } catch (err) { SE.versions = SE.versions || []; }
   if (SE && SE.key === key && SE.row === row) seHistory();
 }
 function seMsg(t, bad){ $('se-msg').textContent = t; $('se-msg').className = bad ? 'red' : 'muted'; }
 function seHistory(){
   const vs = SE.versions || [], when = s => { const d = new Date(s); return isNaN(d) ? '' : fmtDate(d) + ' ' + d.toTimeString().slice(0, 5); };
-  const outside = vs.length && vs[0].text !== SE.base;
-  $('se-hist').innerHTML = (outside ? '<div class="se-note">The sheet has a newer text than the last version here (edited in the sheet). It will be kept in the history when you save.</div>' : '')
+  const outside = vs.length && vs[0].text !== SE.base, fb = fbOf(SE.key, SE.row);
+  $('se-hist').innerHTML = (fb.length ? `<div class="se-fb"><b>Client feedback</b>${fb.map(f => `<div class="se-fb-i ${f.decision}"><span class="faint">${when(f.at)} · ${f.decision === 'approve' ? 'approved' : 'asked for changes'}</span>${f.text ? `<div>${esc(f.text)}</div>` : ''}</div>`).join('')}</div>` : '')
+    + (outside ? '<div class="se-note">The sheet has a newer text than the last version here (edited in the sheet). It will be kept in the history when you save.</div>' : '')
     + (vs.length ? vs.map((v, i) => `<button type="button" class="se-v" data-i="${i}"><b>${i === 0 && !outside ? 'Current' : when(v.at)}</b>
         <span class="faint">${v.source === 'sheet' ? 'from the sheet' : 'in the panel'} · ${(v.text.match(/\S+/g) || []).length} words</span></button>`).join('')
       : '<div class="faint">No versions yet. The first save keeps the sheet\'s text as the starting version.</div>');

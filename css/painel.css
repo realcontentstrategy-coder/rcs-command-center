@@ -278,7 +278,7 @@ table.cal-sheet .cal-in{height:26px;border:2px solid #1a73e8;border-radius:0;bac
 
 /* Content card (one calendar row as a card) */
 .cm{width:min(760px,100%);max-height:92vh;overflow:auto}
-.cm-head{display:flex;align-items:center;gap:10px;font-size:12px}
+.cm-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12px}
 .cm-head .chip.pill{height:20px;margin:0}
 .cm-client{font-weight:700}
 .cm .cm-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -449,3 +449,6 @@ body[data-role=editor] .nav-tab[data-view=onboarding],body[data-role=client] .na
 .se-v:hover{background:var(--bg3);border-color:var(--border)}
 .se-note{font-size:12px;padding:8px;border-radius:6px;background:color-mix(in srgb,var(--orange,#bc4c00) 10%,var(--bg2));margin-bottom:8px}
 @media (max-width:760px){.se-body{grid-template-columns:1fr}.se-side{border-left:0;padding-left:0;max-height:none}}
+.prod-fb{font-size:12px;font-weight:600;color:var(--orange,#bc4c00);margin:2px 0}
+.se-fb{font-size:12px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)}.se-fb-i{margin-top:6px;padding:6px 8px;border-radius:6px;background:var(--bg3)}
+.se-fb-i.changes{background:color-mix(in srgb,var(--orange,#bc4c00) 10%,var(--bg2))}.se-fb-i div{white-space:pre-line;margin-top:2px}

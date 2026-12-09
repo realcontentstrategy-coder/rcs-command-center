@@ -105,6 +105,7 @@ function handlePublic(action, p) {
   if (!link) return { ok: false, code: "bad_link", error: "This link isn't valid anymore. Ask RCS for a new one." };
   try {
     if (action === "portal_get") return { ok: true, ...portalGet(link) };
+    if (action === "portal_review") return { ok: true, ...portalReview(link, p.row, p.title, p.decision, p.comment) };
     if (action === "portal_mark") return { ok: true, ...portalMark(link, p.row, p.title, p.done !== false) };
     if (action === "form_get") {
       const sh = onbLSheet(); if (!link.opened) sh.getRange(link._row, 7).setNumberFormat("@").setValue(new Date().toISOString());

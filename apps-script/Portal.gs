@@ -23,7 +23,44 @@ function portalGet(link) {
     .forEach(x => { if (x[0] === link.key) marks[x[1]] = { action: x[3], at: x[4] }; });
   const recent = cal.rows.filter(r => r.v.status === "Recorded" && marks[r.row] && marks[r.row].action === "recorded" && new Date(marks[r.row].at).getTime() > since)
     .map(r => ({ ...item(r), at: marks[r.row].at }));
-  return { name: link.name, scripts, recent };
+  // scripts waiting for the client's approval, with what they said last time about that content
+  const fb = feedbackRows(link.key);
+  const approve = cal.rows.filter(r => r.v.status === "Script - for approval").map(r => {
+    const last = fb.filter(f => f.row === r.row).sort((a, b) => b.at.localeCompare(a.at))[0];
+    return { ...item(r), last: last ? { decision: last.decision, text: last.text, at: last.at } : null };
+  }).sort((a, b) => (a.posting || "9").localeCompare(b.posting || "9") || a.row - b.row);
+  return { name: link.name, scripts, recent, approve };
+}
+// ── client feedback on scripts: approve (→ To record) or ask for changes with a comment (→ Need to create script) ──
+const FB_COLS = ["key", "row", "title", "decision", "text", "at"];
+function fbSheet() {
+  const ss = getDataSpreadsheet(); let sh = ss.getSheetByName("Comentários");
+  if (!sh) { sh = ss.insertSheet("Comentários"); sh.getRange(1, 1, 1, FB_COLS.length).setValues([FB_COLS]).setFontWeight("bold"); sh.setFrozenRows(1); }
+  return sh;
+}
+function feedbackRows(key, days) {
+  const sh = fbSheet(), last = sh.getLastRow(); if (last < 2) return [];
+  const since = days ? new Date(Date.now() - days * 86400000).toISOString() : "";
+  return sh.getRange(2, 1, last - 1, FB_COLS.length).getDisplayValues()
+    .filter(x => (!key || x[0] === key) && x[5] >= since)
+    .map(x => ({ key: x[0], row: Number(x[1]), title: x[2], decision: x[3], text: x[4], at: x[5] }));
+}
+function portalReview(link, row, title, decision, comment) {
+  if (["approve", "changes"].indexOf(decision) < 0) throw new Error("Unknown decision");
+  const text = String(comment || "").trim().slice(0, 4000);
+  if (decision === "changes" && text.length < 3) throw new Error("Tell us what to change.");
+  if (!CLIENTS.some(c => c.key === link.key)) throw new Error("No calendar for this client yet.");
+  const ctx = calContext(link.key), j = Number(row) - ctx.first;
+  if (!(j >= 0 && j < ctx.body.length)) throw new Error("This video isn't in the calendar anymore.");
+  const cur = calRowValues(ctx, ctx.body[j]);
+  if (portalTitle(cur) !== String(title || "").trim()) throw new Error("This video changed in the calendar. Reload the page.");
+  if (cur.status !== "Script - for approval") throw new Error("This script isn't waiting for approval anymore. Reload the page.");
+  const to = decision === "approve" ? "To record" : "Need to create script";
+  const res = calUpdate(link.key, row, { status: to }, { status: "Script - for approval" });
+  if (res.conflict) throw new Error("This video changed in the calendar. Reload the page.");
+  const sh = fbSheet(); sh.getRange(sh.getLastRow() + 1, 1, 1, FB_COLS.length).setNumberFormat("@")
+    .setValues([[link.key, String(row), portalTitle(cur).slice(0, 200), decision, text, new Date().toISOString()]]);
+  return { row: Number(row), status: to };
 }
 function portalMark(link, row, title, done) {
   if (!CLIENTS.some(c => c.key === link.key)) throw new Error("No calendar for this client yet.");

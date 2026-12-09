@@ -28,3 +28,9 @@
 .tp-end .f-btn{background:#fff;color:#000;border-color:#fff;font-size:17px}
 @media (max-width:560px){.tp-text{padding:0 22px}.tp-bar{gap:6px}.tp-bar button{padding:0 8px}}
 .tp[hidden],.tp-count[hidden]{display:none}
+.c-full{white-space:pre-line;font-size:16px;line-height:1.6;max-height:7.5em;overflow:hidden;position:relative;margin:0 0 6px}
+.c-full:not(.open)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3em;background:linear-gradient(transparent,var(--card))}
+.c-full.open{max-height:none}
+.c-more{font:inherit;font-size:14px;font-weight:600;background:none;border:0;padding:4px 0;margin:0 0 12px;color:var(--fg);text-decoration:underline;cursor:pointer}
+.c-last{font-size:14px;background:var(--bg);border-radius:8px;padding:8px 10px;margin:0 0 10px;color:var(--fg2)}
+.c-ask{display:block;font-weight:600;margin:6px 0 10px}.c-ask textarea{display:block;width:100%;margin-top:6px;font:inherit;font-weight:400;padding:10px 12px;border:1px solid var(--line);border-radius:8px;resize:vertical}

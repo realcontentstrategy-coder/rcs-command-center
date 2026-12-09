@@ -205,7 +205,7 @@
   // answers go through JSON like the real server, so the panel never shares objects with the fake data
   async function handle(action, p) { const out = await handleRaw(action, p); return out && JSON.parse(JSON.stringify(out)); }
   async function handleRaw(action, p) {
-    if (!p.pw && !['form_get', 'form_save', 'portal_get', 'portal_mark'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
+    if (!p.pw && !['form_get', 'form_save', 'portal_get', 'portal_mark', 'portal_review'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
     if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin', 'bible_generate'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
@@ -259,6 +259,7 @@
           c('edvid','Editing','Video editing guide (_edvid)','missing'), ...(adm ? [c('contract','Confidential','Signed contract','ok',1,{admin:true})] : [])];
         return { ok: true, brand: { at: new Date().toISOString(), folder: { name: '09 - Test client (12/M)', url: u }, checks, tops: [],
           naming: [{ now: 'Videos (by month)', template: 'Videos & Content' }], files: [{ path: 'Brand Assets', name: 'LOGO_test.png', url: u, type: 'image/png', updated: '2026-10-01' }] } }; }
+      case 'client_feedback': await wait(150); return { ok: true, feedback: (onbLoad().fb || []) };
       case 'script_history': case 'script_log': { await wait(200); let all = []; try { all = JSON.parse(localStorage.getItem('rcs_mock_scripts_v1')) || []; } catch {}
         if (action === 'script_log') { const vs = all.filter(x => x.key === p.key && x.row === p.row), last = vs.length ? vs[vs.length - 1].text : null, now = Date.now();
           if (p.prev && p.prev !== last && p.prev !== p.text) all.push({ key: p.key, row: p.row, title: p.title, text: p.prev, source: 'sheet', at: new Date(now - 1000).toISOString() });
@@ -272,12 +273,16 @@
         if (action === 'bible_save') { if (!o.bibles[p.key]) return { ok: false, error: 'No draft yet' }; Object.assign(o.bibles[p.key], { text: p.text, status: p.status, by: 'team', updated: new Date().toISOString() }); }
         onbSave(o); return out(); }
       case 'onb_link_get': { await wait(100); const l = onbLoad().links.find(x => x.key === p.key); return { ok: true, link: l ? { token: l.token, active: l.active } : null }; }
-      case 'portal_get': case 'portal_mark': { await wait(300); const o = onbLoad(), l = o.links.find(x => x.token === p.t && x.active);
+      case 'portal_get': case 'portal_mark': case 'portal_review': { await wait(300); const o = onbLoad(), l = o.links.find(x => x.token === p.t && x.active);
         if (!l) return { ok: false, code: 'bad_link', error: "This link isn't valid anymore. Ask RCS for a new one." };
         o.portal = o.portal || { scripts: [
           { row: 11, title: 'S11_3 mistakes people make before moving', posting: '2026-12-15', script: 'Hook 1: Most people make this mistake before they even land.\n\nHook 2: If you are moving next year, watch this first.\n\nThe first mistake is waiting too long to plan your documents. Every month you wait is a month of stress later.\n\nThe second one is trusting advice from a stranger in a group chat.\n\nAnd the third: not asking a professional when your case is not simple.\n\nFollow for part two.' },
           { row: 12, title: 'S12_What nobody tells you about week one', posting: '2026-12-18', script: 'Hook 1: Nobody tells you this about your first week.\n\nBody of the script goes here, a few lines long, so the teleprompter has something to scroll.' },
-          { row: 13, title: 'S13_Behind the scenes', posting: '', script: '' }], recent: [] };
+          { row: 13, title: 'S13_Behind the scenes', posting: '', script: '' }], recent: [],
+          approve: [{ row: 20, title: 'S20_Why your first job abroad matters', posting: '2026-12-22', last: null, script: 'Hook 1: Your first job abroad is not just a job.\n\nIt is the reference every future employer will ask about. Here is how to choose it well, in three steps.\n\nFirst, look at the company, not only the salary.\n\nSecond, ask who you will learn from.\n\nThird, think about the next two years, not the next two months.\n\nComment GUIDE and I send you the checklist.' },
+            { row: 21, title: 'S21_The document everyone forgets', posting: '2026-12-24', last: { decision: 'changes', text: 'Please change the example to a student.', at: '2026-12-08T12:00:00Z' }, script: 'Hook 1: Everyone forgets this one document.\n\nShort script for the test.' }] };
+        if (action === 'portal_review') { const P = o.portal, i = P.approve.findIndex(x => x.row === p.row); if (i < 0) return { ok: false, error: "This script isn't waiting for approval anymore." };
+          const [s] = P.approve.splice(i, 1); if (p.decision === 'approve') P.scripts.push(s); o.fb = (o.fb || []).concat([{ key: l.key, row: s.row, title: s.title, decision: p.decision, text: p.comment || '', at: new Date().toISOString() }]); onbSave(o); return { ok: true, row: p.row }; }
         if (action === 'portal_mark') { const P = o.portal, from = p.done !== false ? P.scripts : P.recent, to = p.done !== false ? P.recent : P.scripts, i = from.findIndex(x => x.row === p.row);
           if (i < 0) return { ok: false, error: 'This video changed in the calendar. Reload the page.' }; const [s] = from.splice(i, 1); to.push({ ...s, at: new Date().toISOString() }); onbSave(o); return { ok: true, row: p.row }; }
         onbSave(o); return { ok: true, name: l.name, ...o.portal }; }

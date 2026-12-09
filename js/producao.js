@@ -44,6 +44,7 @@ function prodCard(it){
   return `<div class="prod-card${saving ? ' saving' : ''}${late ? ' late' : ''}" draggable="true" data-key="${it.key}" data-row="${r.row}" title="Click to open · drag to change the status">
     <div class="prod-title">${esc(it.title)}</div>
     <div class="prod-meta">${PROD.client === '__all' ? `<span class="prod-client">${esc(it.src.name)}</span>` : ''}${r.v.editor ? chip('editor', r.v.editor, false).replace('<i>▾</i>', '') : ''}</div>
+    ${typeof fbOpen === 'function' && fbOpen(it.key, r) ? `<div class="prod-fb" title="${esc(fbOpen(it.key, r).text)}">Client asked for changes</div>` : ''}
     <div class="prod-due${late ? ' late' : ''}">${late ? 'Late · ' : ''}${dueTxt}${TEAM.includes(prodOwner(it)) ? ` · <b>${esc(prodOwner(it))}</b>` : ''}</div></div>`;
 }
 function renderBoard(){
@@ -92,7 +93,7 @@ async function loadBoard(refresh, all){
     PROD.loading.delete(key); fillBoardFilters(); renderBoard(); if (CAL.key === key) renderCalendar(); if (tMode !== 'production') renderTasks();
   }));
 }
-function openBoard(){ fillBoardFilters(); renderBoard(); loadBoard(false); }
+function openBoard(){ fillBoardFilters(); renderBoard(); loadBoard(false); if (typeof loadFeedback === 'function') loadFeedback(); }
 
 // ── Drag a card to another column = change its status in the sheet ──
 $('prod-board').addEventListener('dragstart', e => {
@@ -120,4 +121,4 @@ $('prod-board').addEventListener('click', e => {
 $('prod-client').addEventListener('change', e => { PROD.client = e.target.value; ls.set('rcs_prod_client', PROD.client); renderBoard(); loadBoard(false); });
 $('prod-person').addEventListener('change', e => { PROD.person = e.target.value; ls.set('rcs_prod_person', PROD.person); renderBoard(); });
 $('prod-search').addEventListener('input', renderBoard);
-$('prod-refresh').addEventListener('click', () => loadBoard(true));
+$('prod-refresh').addEventListener('click', () => { loadBoard(true); if (typeof loadFeedback === 'function') loadFeedback(); });

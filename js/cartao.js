@@ -31,7 +31,9 @@ function openContent(key, row){
   };
   const title = cols.type ? 'type' : 'category';
   CM.init[title] = val(title);
-  $('cm-head').innerHTML = `${chip('status', r.v.status, false).replace('<i>▾</i>', '')}<span class="cm-client">${esc(src.name)}</span><span class="faint">row ${row}</span>`;
+  const fb = typeof fbOpen === 'function' ? fbOpen(key, r) : null;
+  $('cm-head').innerHTML = `${chip('status', r.v.status, false).replace('<i>▾</i>', '')}<span class="cm-client">${esc(src.name)}</span><span class="faint">row ${row}</span>`
+    + (fb ? `<div class="prod-fb" style="flex-basis:100%">Client asked for changes: “${esc(fb.text)}”</div>` : '');
   $('cm-title').value = CM.init[title]; $('cm-title').dataset.k = title; $('cm-title').placeholder = cols[title]?.label || 'Title';
   $('cm-fields').innerHTML = `<div class="tm-grid cm-grid">${CM_GRID.filter(k => k !== title).map(field).join('')}</div>
     <div class="tm-grid cm-grid">${CM_LINKS.map(field).join('')}</div>${CM_LONG.map(field).join('')}`;
