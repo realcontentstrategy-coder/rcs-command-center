@@ -90,6 +90,9 @@ function normalizeStatus(raw){
   return 'none';
 }
 const isDone = r => r._ns === 'posted' || r._ns === 'scheduled';
+// "Canceled - sold" (roadmap step 5): canceled but the client pays for it, so it counts in the cycle like a post
+const isSold = r => r._ns === 'canceled' && statusEn(r.status) === 'Canceled - sold';
+const inCycle = r => r._ns === 'posted' || isSold(r);
 const hasRaw = r => { const v = norm(r.raw); return !!(r.rawLink || (v && !['nao','no','❌','-'].includes(v))); };
 const isBlocked = r => !isDone(r) && ['idea','script','torecord','none'].includes(r._ns) && !hasRaw(r) && !!r._date && daysFromToday(r._date) <= 10;
 const noEditor = r => ['recorded','editing'].includes(r._ns) && !String(r.editor||'').trim();
@@ -115,9 +118,9 @@ function stageDot(ns, dashed){
   return `<span class="dot" style="background:${dashed||st.c==='none'?'transparent':st.c};border-color:${st.s};${dashed?'border-style:dashed':''}"></span>`;
 }
 // Sheet status in the dashboard's English list (same rules as statusEn on the server). Editor-named statuses fall into the generic one.
-const STATUS_EN = ['Idea','Need to create script','Script - for approval','To record','Recorded','To edit','Edited','Approved - RCS','Change','Approved','Scheduled','Posted','Posted Trials','Not posted','Canceled','Not approved - Re make'];
+const STATUS_EN = ['Idea','Need to create script','Script - for approval','To record','Recorded','To edit','Edited','Approved - RCS','Change','Approved','Scheduled','Posted','Posted Trials','Not posted','Canceled','Canceled - sold','Canceled - lost','Not approved - Re make'];
 const STATUS_RULES = [[/^nao aprovado/,'Not approved - Re make'],[/^nao postado/,'Not posted'],[/^postado trials/,'Posted Trials'],[/^postado/,'Posted'],[/^agendado/,'Scheduled'],
-  [/^cancelado/,'Canceled'],[/alteracao/,'Change'],[/^aprovado - rcs/,'Approved - RCS'],[/^aprovado - a gravar/,'To record'],[/editado e aprovado/,'Approved'],[/^aprovado$/,'Approved'],
+  [/^cancelado - vendido/,'Canceled - sold'],[/^cancelado - perdido/,'Canceled - lost'],[/^cancelado/,'Canceled'],[/alteracao/,'Change'],[/^aprovado - rcs/,'Approved - RCS'],[/^aprovado - a gravar/,'To record'],[/editado e aprovado/,'Approved'],[/^aprovado$/,'Approved'],
   [/roteiro - a aprovar|script\/post pronto/,'Script - for approval'],[/^precisa criar|^blog criado/,'Need to create script'],[/^ideia/,'Idea'],[/editou|editado/,'Edited'],[/editar|em edicao/,'To edit'],[/gravado/,'Recorded'],
   [/^ajuste/,'Change'],[/^a gravar/,'To record'],[/enviado ao cliente/,'Approved - RCS'],[/aprovado pelo cliente/,'Approved']];
 function statusEn(raw){

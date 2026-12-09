@@ -8,7 +8,7 @@ function primaryRows(key){
 function cyclesOf(s){
   const n = s.target; if (!n) return null;
   const rows = primaryRows(s.key);
-  const posted = rows.filter(r => r._ns === 'posted' && r._date).sort(byDate);
+  const posted = rows.filter(r => inCycle(r) && r._date).sort(byDate);
   const count = Math.floor(posted.length / n) + 1, list = [];
   for (let k = 1; k <= count; k++) list.push({k, rows: posted.slice((k-1)*n, k*n)});
   const cur = list[list.length-1];
@@ -20,7 +20,7 @@ function contractModel(key){
   const paidD = (k.paid || []).map(parseDate);
   if (k.monthly) {
     const all = primaryRows(key).filter(r => r._date);
-    const posted = all.filter(r => r._ns === 'posted').sort(byDate), pend = all.filter(r => r._ns !== 'posted').sort(byDate);
+    const posted = all.filter(inCycle).sort(byDate), pend = all.filter(r => !inCycle(r)).sort(byDate);
     const pay = [];
     for (let i = 0; i < (k.cycles || 12); i++) { const plan = new Date(d0.getFullYear(), d0.getMonth()+i, d0.getDate()); const pd = paidD[i];
       pay.push({i:i+1, plan, proj: pd || (plan < TODAY ? TODAY : plan), paid: !!pd}); if (plan > addDays(TODAY, 40)) break; }
@@ -28,8 +28,8 @@ function contractModel(key){
     return {d0, n, prep, cyc, posted, pend, pay, planAt, monthly:true, first: posted[0]?._date || null};
   }
   const all = primaryRows(key).filter(r => r._date);
-  const posted = all.filter(r => r._ns === 'posted').sort(byDate);
-  const pend = all.filter(r => r._ns !== 'posted').sort(byDate);
+  const posted = all.filter(inCycle).sort(byDate);
+  const pend = all.filter(r => !inCycle(r)).sort(byDate);
   const seq = posted.map(r => r._date).concat(pend.map(r => r._date < TODAY ? TODAY : r._date));
   let last = seq.length ? seq[seq.length-1] : TODAY;
   while (seq.length < n) { last = addDays(last, Math.round(cyc/n)); seq.push(last); }

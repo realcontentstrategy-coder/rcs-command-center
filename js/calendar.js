@@ -14,7 +14,7 @@ const CHIP = {gray:['#e8eaed','#3c4043'], yellow:['#ffe5a0','#473821'], orange:[
   dgreen:['#11734b','#fff'], purple:['#e6cff2','#5a3286'], red:['#ffcfc9','#b10202'], dred:['#b10202','#fff']};
 const STATUS_CHIP = {'Idea':'gray', 'Need to create script':'yellow', 'Script - for approval':'orange', 'To record':'teal', 'Recorded':'dblue',
   'To edit':'lime', 'Change':'yellow', 'Edited':'purple', 'Approved - RCS':'blue', 'Approved':'green', 'Scheduled':'dteal',
-  'Posted':'dgreen', 'Posted Trials':'green', 'Not posted':'gray', 'Canceled':'red', 'Not approved - Re make':'dred'};
+  'Posted':'dgreen', 'Posted Trials':'green', 'Not posted':'gray', 'Canceled':'red', 'Canceled - sold':'red', 'Canceled - lost':'red', 'Not approved - Re make':'dred'};
 const EDITOR_CHIP = {'leticia lima':'yellow', 'marques daniel':'blue', 'daniel':'blue', 'ane caroline':'gray', 'alan chaves':'dteal', 'gabi':'purple'};
 const PICK_CHIP = ['green', 'orange', 'teal', 'purple', 'blue', 'yellow', 'red'];
 function chipColor(k, v){

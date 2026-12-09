@@ -69,7 +69,7 @@ function legacyData() {
 }
 // Admin area (roadmap step 2): payout now, contracts and finance later. Needs ADMIN_PASSWORD in the script
 // properties (set by Leo/Letícia) on top of the team password; the panel sends it only by POST, never in the URL.
-const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark", "finance", "finance_config", "people_admin", "person_save", "contracts_admin", "contract_save"];
+const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark", "finance", "finance_config", "people_admin", "person_save", "contracts_admin", "contract_save", "status_plan", "status_test", "status_apply"];
 function adminCheck(apw) {
   const expected = PropertiesService.getScriptProperties().getProperty("ADMIN_PASSWORD");
   if (!expected) return { ok: false, code: "no_admin_password", error: "Set ADMIN_PASSWORD in the script properties." };
@@ -92,6 +92,9 @@ function handle(action, p, pw) {
       case "data": return { ok: true, data: getDataV3(p.refresh === "1" || p.refresh === true), tasks: listTasks(), ai: latestAI(), people: listPeople(false), contracts: listContracts(false) };
       case "people_admin": return { ok: true, people: listPeople(true) };
       case "person_save": return { ok: true, person: savePerson(p.person || {}) };
+      case "status_plan": return { ok: true, plan: statusPlan(p.keys || []) };
+      case "status_test": return { ok: true, ...statusTest(p.client || "") };
+      case "status_apply": return { ok: true, result: statusApply(p.keys || [], p.confirm) };
       case "contracts_admin": return { ok: true, contracts: listContracts(true) };
       case "contract_save": return { ok: true, contract: saveContract(p.contract || {}) };
       case "tasks": return { ok: true, tasks: listTasks(), ai: latestAI() };

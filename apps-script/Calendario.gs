@@ -5,7 +5,7 @@
 // English list; statuses that carry an editor's name fall into the generic one (To edit / Edited / Change).
 // ============================================================
 const CAL_SINCE = new Date(2026, 7, 1);
-const CAL_CLOSED = ["Posted", "Posted Trials", "Not posted", "Canceled"];
+const CAL_CLOSED = ["Posted", "Posted Trials", "Not posted", "Canceled", "Canceled - sold", "Canceled - lost"];
 const CAL_COLS = [
   { k: "posting", label: "Posting Date", type: "date", re: /^posting date|^data.*(postagem|publica)/ },
   { k: "category", label: "Category", type: "text", re: /^categor/ },
@@ -27,14 +27,14 @@ const CAL_COLS = [
 ];
 const CAL_SKIP = /email|mkt|aprovacao|ultimo erro/;
 const STATUS_EN = ["Idea", "Need to create script", "Script - for approval", "To record", "Recorded", "To edit", "Edited",
-  "Approved - RCS", "Change", "Approved", "Scheduled", "Posted", "Posted Trials", "Not posted", "Canceled", "Not approved - Re make"];
+  "Approved - RCS", "Change", "Approved", "Scheduled", "Posted", "Posted Trials", "Not posted", "Canceled", "Canceled - sold", "Canceled - lost", "Not approved - Re make"];
 function statusEn(raw) {
   const s = String(raw || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
   if (!s) return "";
   const same = STATUS_EN.find(x => x.toLowerCase() === s); if (same) return same;
   const rules = [
     [/^nao aprovado/, "Not approved - Re make"], [/^nao postado/, "Not posted"], [/^postado trials/, "Posted Trials"],
-    [/^postado/, "Posted"], [/^agendado/, "Scheduled"], [/^cancelado/, "Canceled"], [/alteracao/, "Change"],
+    [/^postado/, "Posted"], [/^agendado/, "Scheduled"], [/^cancelado - vendido/, "Canceled - sold"], [/^cancelado - perdido/, "Canceled - lost"], [/^cancelado/, "Canceled"], [/alteracao/, "Change"],
     [/^aprovado - rcs/, "Approved - RCS"], [/^aprovado - a gravar/, "To record"], [/editado e aprovado/, "Approved"],
     [/^aprovado$/, "Approved"], [/roteiro - a aprovar|script\/post pronto/, "Script - for approval"],
     [/^precisa criar|^blog criado/, "Need to create script"], [/^ideia/, "Idea"],
