@@ -428,3 +428,6 @@ body[data-role=editor] .nav-tab[data-view=onboarding],body[data-role=client] .na
 .onb-qa{padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}.onb-q{font-weight:600;margin-bottom:3px}.onb-a{white-space:normal;overflow-wrap:anywhere}
 .onb-qrow{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
 @media (max-width:760px){.onb-grid{grid-template-columns:1fr}.onb-list{position:static;flex-direction:row;flex-wrap:wrap}.onb-in{width:140px}}
+.br-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 20px}
+.br-row{grid-template-columns:24px 1fr}.onb-step.warn .onb-ck{border-color:var(--orange,#bc4c00);color:var(--orange,#bc4c00)}
+.br-more{margin:10px 0;font-size:13px}.br-more summary{cursor:pointer;color:var(--fg2)}.br-more ul{margin:6px 0;padding-left:18px}.br-more li{margin:2px 0;overflow-wrap:anywhere}

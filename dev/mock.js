@@ -207,7 +207,7 @@
   async function handleRaw(action, p) {
     if (!p.pw && !['form_get', 'form_save'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
-    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
+    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
       case 'admin_ping': await wait(150); return { ok: true, admin: true };
       case 'finance_config': await wait(150); return { ok: true, name: 'Finance (fake)' };
@@ -250,6 +250,15 @@
         if (!l) { l = { key: p.key, name: p.name || p.key, token: tok(), active: true, created: new Date().toISOString(), submitted: '', opened: '' }; o.links.push(l); }
         else { if (p.mode === 'new') { l.token = tok(); l.created = new Date().toISOString(); } l.active = p.mode !== 'off'; if (p.name) l.name = p.name; }
         onbSave(o); return { ok: true, key: l.key, token: l.token, active: l.active }; }
+      case 'brand': case 'brand_admin': { await wait(600); const adm = action === 'brand_admin', u = 'https://drive.google.com/drive/folders/test';
+        const c = (k, group, label, state, count, extra) => ({ k, group, label, state, count: count || 0, link: state === 'missing' ? '' : u, name: label, canva: '', updated: '2026-11-20', ...(extra || {}) });
+        const checks = [c('logo','Brand assets','Logos','ok',5), c('identity','Brand assets','Visual identity / brand guidelines','ok',1,{canva:'https://canva.link/test'}), c('editing','Brand assets','Editing style','empty'),
+          c('photos','Brand assets','Professional photos','missing'), c('freebies','Brand assets','Freebies','missing'), c('bible','Documents','Social Media Content Bible','ok',1),
+          c('strategy','Documents','MKT Content Strategy','ok',1), c('onboarding','Documents','Onboarding form','missing'), c('scripts','Documents','Script Docs','empty'),
+          c('an_before','Analytics','Analytics before RCS','ok',12), c('an_after','Analytics','Analytics after (3, 6 months)','missing'), c('reports','Reports','Cycle reports','ok',3),
+          c('edvid','Editing','Video editing guide (_edvid)','missing'), ...(adm ? [c('contract','Confidential','Signed contract','ok',1,{admin:true})] : [])];
+        return { ok: true, brand: { at: new Date().toISOString(), folder: { name: '09 - Test client (12/M)', url: u }, checks, tops: [],
+          naming: [{ now: 'Videos (by month)', template: 'Videos & Content' }], files: [{ path: 'Brand Assets', name: 'LOGO_test.png', url: u, type: 'image/png', updated: '2026-10-01' }] } }; }
       case 'onb_link_get': { await wait(100); const l = onbLoad().links.find(x => x.key === p.key); return { ok: true, link: l ? { token: l.token, active: l.active } : null }; }
       case 'form_get': case 'form_save': { await wait(300); const o = onbLoad(), l = o.links.find(x => x.token === p.t && x.active);
         if (!l) return { ok: false, code: 'bad_link', error: "This link isn't valid anymore. Ask RCS for a new one." };
