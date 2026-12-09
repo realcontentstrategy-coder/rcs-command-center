@@ -9,6 +9,10 @@ function cycleSheet() {
   const ss = getDataSpreadsheet();
   let sh = ss.getSheetByName("Ciclos");
   if (!sh) { sh = ss.insertSheet("Ciclos"); sh.getRange(1, 1, 1, CYCLE_COLS.length).setValues([CYCLE_COLS]).setFontWeight("bold"); sh.setFrozenRows(1); }
+  // rows for a client that doesn't exist (a test) are removed
+  const last = sh.getLastRow(), keys = CLIENTS.map(c => c.key);
+  if (last > 1) sh.getRange(2, 1, last - 1, 1).getValues().map((r, i) => [String(r[0]), i + 2])
+    .filter(([k]) => k && keys.indexOf(k) < 0).reverse().forEach(([, n]) => sh.deleteRow(n));
   return sh;
 }
 function listCycles() {
@@ -21,6 +25,7 @@ function markCycle(key, cycle, step, date) {
   const d = String(date || "").trim();
   if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error("Date as YYYY-MM-DD");
   const k = String(key || ""), n = Number(cycle); if (!k || !(n > 0)) throw new Error("Client and cycle are required");
+  if (!CLIENTS.some(c => c.key === k)) throw new Error("Unknown client");
   return withLock(() => {
     const sh = cycleSheet(), last = sh.getLastRow();
     const rows = last > 1 ? sh.getRange(2, 1, last - 1, 2).getDisplayValues() : [];
