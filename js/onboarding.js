@@ -2,7 +2,7 @@
 // One screen per client: the secret form link (admin creates it), the checklist and the answers.
 // Answers to "admin only" questions (money) are hidden unless the admin area is unlocked.
 // The form itself is form.html#t=TOKEN; questions are edited here by admin ("Edit questions").
-const ONB = {data: null, key: '', answers: null, edit: null, questions: null, mode: 'client', brand: {}, brandLoading: ''};
+const ONB = {data: null, key: '', answers: null, edit: null, questions: null, mode: 'client', brand: {}, brandLoading: '', bible: {}, bibleEdit: false};
 const onbBrand = k => ONB.brand[k + (isAdm() ? ':a' : '')];
 const bCheck = (s, k) => s && onbBrand(s.key)?.checks.find(c => c.k === k && c.state === 'ok');
 const ONB_STEPS = [
@@ -21,7 +21,7 @@ const isAdm = () => document.body.classList.contains('is-admin');
 const formUrl = tok => new URL('form.html#t=' + tok, location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '')).href;
 async function loadOnb(){
   try { ONB.data = (await api('onb_overview')).onb; } catch (err) { $('onb-body').innerHTML = `<div class="empty-state">Couldn't read: ${esc(err.message)}</div>`; return; }
-  renderOnb(); if (ONB.key && !onbBrand(ONB.key)) loadBrand(ONB.key, false);
+  renderOnb(); if (ONB.key && !onbBrand(ONB.key)) loadBrand(ONB.key, false); if (ONB.key && !ONB.bible[ONB.key]) loadBible(ONB.key);
 }
 function onbClients(){
   const list = SOURCES.filter(s => !s.off && inView(s)).map(s => ({key: s.key, name: s.name, s}));
@@ -61,7 +61,9 @@ function renderOnb(){
       <div class="onb-ans-h"><h3 style="margin:0">Brand profile <small class="faint" style="font-weight:400">Drive folder against the template</small></h3>${x.s ? `<button class="btn-sm" id="onb-brand" type="button">${onbBrand(x.key) ? 'Rescan' : 'Scan Drive'}</button>` : ''}</div>
       <div id="onb-brand-box">${onbBrandHtml(x)}</div>
       <div class="onb-ans-h"><h3 style="margin:0">Answers</h3><button class="btn-sm" id="onb-see" type="button">${ONB.answers?.key === x.key ? 'Reload' : 'Show answers'}</button></div>
-      <div id="onb-answers">${ONB.answers?.key === x.key ? onbAnswersHtml() : ''}</div>` : '<div class="empty-state">No client</div>'}</div></div>`;
+      <div id="onb-answers">${ONB.answers?.key === x.key ? onbAnswersHtml() : ''}</div>
+      <div class="onb-ans-h"><h3 style="margin:0">Content Bible <small class="faint" style="font-weight:400">AI draft from the answers · new clients only</small></h3></div>
+      <div id="onb-bible">${onbBibleHtml(x)}</div>` : '<div class="empty-state">No client</div>'}</div></div>`;
 }
 function onbAnswersHtml(){
   const {questions, answers} = ONB.answers; let sec = '';
@@ -136,12 +138,13 @@ $('onb-body').addEventListener('click', e => {
   if (t.id === 'onb-back') { ONB.mode = 'client'; renderOnb(); return; }
   if (t.id === 'onb-q-add') { openOnbQuestion(null); return; }
   if (t.dataset.q) { openOnbQuestion(ONB.questions.find(q => q.id === t.dataset.q)); return; }
-  const cl = t.closest('.onb-cl'); if (cl) { ONB.key = cl.dataset.k; renderOnb(); if (!onbBrand(ONB.key)) loadBrand(ONB.key, false); return; }
+  const cl = t.closest('.onb-cl'); if (cl) { ONB.key = cl.dataset.k; ONB.bibleEdit = false; renderOnb(); if (!onbBrand(ONB.key)) loadBrand(ONB.key, false); if (!ONB.bible[ONB.key]) loadBible(ONB.key); return; }
   if (t.id === 'onb-new') { const name = prompt('Client name (new client, before the sheet exists):'); if (!name) return;
     const key = norm(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
     if (key.length < 2) return; ONB.key = key; ONB.data.clients.push({key, name}); onbLinkAct('new'); return; }
   if (t.dataset.l) { onbLinkAct(t.dataset.l); return; }
   if (t.id === 'onb-see') { onbShowAnswers(); return; }
+  if (t.dataset.b) { bibleAct(t.dataset.b); return; }
   if (t.id === 'onb-brand') { loadBrand(ONB.key, !!onbBrand(ONB.key)); return; }
   const st = t.closest('.onb-step'); if (st && t.dataset.a) onbStepAct(st.dataset.st, t.dataset.a, st.querySelector('.onb-in')?.value.trim());
 });
@@ -167,4 +170,62 @@ function onbBrandHtml(x){
           : c.state === 'empty' ? `${link(c.link, 'folder')} exists but is empty` : 'not found'}</small></span></div>`).join('')}</div>`).join('')}</div>
     ${b.naming.length ? `<details class="br-more"><summary>${b.naming.length} folder name${b.naming.length > 1 ? 's' : ''} differ from the template</summary><ul>${b.naming.map(n => `<li>"${esc(n.now)}" → template: "${esc(n.template)}"</li>`).join('')}</ul><p class="faint">Nothing is renamed by the panel. Renaming is a decision for the team.</p></details>` : ''}
     ${b.files.length ? `<details class="br-more"><summary>Brand and document files (${b.files.length})</summary><ul>${b.files.map(f => `<li>${link(f.url, esc(f.name))} <span class="faint">${esc(f.path)} · ${esc(f.updated)}</span></li>`).join('')}</ul></details>` : ''}`;
+}
+
+// ── Content Bible draft (D5): only for new clients who sent the form here (apps-script/Bible.gs) ──
+async function loadBible(key){
+  try { const j = await api('bible', {key}); ONB.bible[key] = j; } catch (err) { ONB.bible[key] = {error: err.message || err.code}; }
+  if (ONB.key === key) renderOnb();
+}
+// small Markdown → HTML for the draft (#, ##, ###, ####, -, 1., **bold**)
+function mdHtml(md){
+  const inl = t => esc(t).replace(/\*\*(.+?)\*\*/g, (m, x) => `<b>${x}</b>`).replace(/\[(to confirm[^\]]*)\]/gi, m => `<mark>${m}</mark>`);
+  let out = '', list = '';
+  const close = () => { if (list) { out += `</${list}>`; list = ''; } };
+  String(md).split('\n').forEach(line => {
+    const h = line.match(/^(#{1,4})\s+(.*)/), b = line.match(/^\s*[-*]\s+(.*)/), n = line.match(/^\s*\d+[.)]\s+(.*)/);
+    if (h) { close(); out += `<h${h[1].length + 1}>${inl(h[2])}</h${h[1].length + 1}>`; }
+    else if (b || n) { const want = b ? 'ul' : 'ol'; if (list !== want) { close(); out += `<${want}>`; list = want; } out += `<li>${inl((b || n)[1])}</li>`; }
+    else if (line.trim()) { close(); out += `<p>${inl(line)}</p>`; }
+    else close();
+  });
+  close(); return out;
+}
+function onbBibleHtml(x){
+  const b = ONB.bible[x.key];
+  if (!b) return '<div class="faint">Loading…</div>';
+  if (b.error) return `<div class="red">${esc(b.error)}</div>`;
+  if (!b.eligible && !b.bible) return '<div class="faint">Available for new clients after they send the onboarding form through their link. Clients that already have a Bible in Drive keep it.</div>';
+  const gen = isAdm() ? `<select class="inp" id="bible-lang" style="width:auto"><option value="pt">Portuguese</option><option value="en">English</option></select>
+    <button class="btn-sm ${b.bible ? '' : 'btn-primary'}" data-b="gen" type="button">${b.bible ? 'New AI draft' : 'Generate AI draft'}</button>` : '';
+  if (!b.bible) return `<div class="bible-bar"><span class="faint">Form sent ${fmtDate(parseDate(b.submitted.slice(0, 10)))}. No draft yet${isAdm() ? '' : ' (admin generates it)'}.</span>${gen}<span class="faint" id="bible-msg"></span></div>`;
+  const v = b.bible, stName = {draft: 'AI draft', review: 'in review', approved: 'approved'}[v.status] || v.status;
+  return `<div class="bible-bar"><span class="cl-step ${v.status === 'approved' ? 'ok' : ''}">${stName}</span>
+      <span class="faint">version ${v.v} · ${v.lang === 'en' ? 'English' : 'Portuguese'} · ${v.by === 'AI' ? 'made by AI' : 'edited by the team'} ${fmtDate(parseDate(v.updated.slice(0, 10)))}</span>
+      <span class="bible-act">${ONB.bibleEdit ? '<button class="btn-sm" data-b="cancel" type="button">Cancel</button><button class="btn-sm btn-primary" data-b="save" type="button">Save</button>'
+        : `<button class="btn-sm" data-b="edit" type="button">Edit</button><button class="btn-sm" data-b="copy" type="button" title="Paste into a Google Doc with the formatting">Copy for Google Docs</button>
+          ${v.status !== 'approved' ? '<button class="btn-sm" data-b="approve" type="button">Mark approved</button>' : '<button class="btn-sm" data-b="reopen" type="button">Reopen</button>'}${gen}`}</span>
+      <span class="faint" id="bible-msg"></span></div>
+    ${ONB.bibleEdit ? `<textarea class="inp bible-ed" id="bible-text">${esc(v.text)}</textarea><p class="faint" style="font-size:12px"># title · ## section · ### subsection · - bullet · **bold**</p>`
+      : `<div class="bible-doc" id="bible-doc">${mdHtml(v.text)}</div>`}`;
+}
+async function bibleAct(a){
+  const key = ONB.key, b = ONB.bible[key], msg = t => { const m = $('bible-msg'); if (m) m.textContent = t; };
+  if (a === 'edit') { ONB.bibleEdit = true; renderOnb(); return; }
+  if (a === 'cancel') { ONB.bibleEdit = false; renderOnb(); return; }
+  if (a === 'copy') { const html = $('bible-doc').innerHTML;
+    try { await navigator.clipboard.write([new ClipboardItem({'text/html': new Blob([html], {type: 'text/html'}), 'text/plain': new Blob([b.bible.text], {type: 'text/plain'})})]); msg('Copied. Paste it into the client\'s Bible doc.'); }
+    catch { await navigator.clipboard.writeText(b.bible.text); msg('Copied as text.'); } return; }
+  try {
+    if (a === 'gen') {
+      if (b.bible && !confirm('Make a new AI draft? It becomes the current version; the one you have stays in the sheet.')) return;
+      msg('Writing the draft… (about 1–2 minutes)'); document.querySelectorAll('[data-b]').forEach(x => x.disabled = true);
+      ONB.bible[key] = await api('bible_generate', {key, lang: $('bible-lang').value}, true);
+    } else {
+      const text = a === 'save' ? $('bible-text').value : b.bible.text;
+      const status = a === 'approve' ? 'approved' : a === 'reopen' ? 'review' : (b.bible.status === 'approved' ? 'approved' : 'review');
+      msg('Saving…'); ONB.bible[key] = await api('bible_save', {key, text, status}, true); ONB.bibleEdit = false;
+    }
+    if (ONB.key === key) renderOnb();
+  } catch (err) { msg("Couldn't: " + (err.message || err.code)); document.querySelectorAll('[data-b]').forEach(x => x.disabled = false); }
 }

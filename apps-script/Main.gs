@@ -70,7 +70,7 @@ function legacyData() {
 }
 // Admin area (roadmap step 2): payout now, contracts and finance later. Needs ADMIN_PASSWORD in the script
 // properties (set by Leo/Letícia) on top of the team password; the panel sends it only by POST, never in the URL.
-const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark", "finance", "finance_config", "people_admin", "person_save", "contracts_admin", "contract_save", "status_plan", "status_test", "status_apply", "cycle_invoice", "onb_link", "onb_link_get", "onb_answers_admin", "onb_question_save", "onb_questions_admin", "brand_admin"];
+const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark", "finance", "finance_config", "people_admin", "person_save", "contracts_admin", "contract_save", "status_plan", "status_test", "status_apply", "cycle_invoice", "onb_link", "onb_link_get", "onb_answers_admin", "onb_question_save", "onb_questions_admin", "brand_admin", "bible_generate"];
 // the client's onboarding page: no team password, only the secret token of that client (Onboarding.gs)
 const PUBLIC_ACTIONS = ["form_get", "form_save"];
 function adminCheck(apw) {
@@ -102,6 +102,9 @@ function handle(action, p, pw) {
       case "cycle_invoice": return { ok: true, cycle: markCycle(p.key, p.cycle, "invoice", p.date) };
       case "brand": return { ok: true, brand: brandProfile(p.key, false, p.refresh === "1" || p.refresh === true) };
       case "brand_admin": return { ok: true, brand: brandProfile(p.key, true, p.refresh === "1" || p.refresh === true) };
+      case "bible": return { ok: true, ...bibleGet(p.key) };
+      case "bible_save": return { ok: true, ...bibleSave(p.key, p.text, p.status) };
+      case "bible_generate": return { ok: true, ...bibleGenerate(p.key, p.lang, p.dry) };
       case "onb_overview": return { ok: true, onb: onbOverview() };
       case "onb_answers": return { ok: true, ...onbAnswers(p.key, false) };
       case "onb_check": return { ok: true, check: onbCheck(p.key, p.item, p.date, p.link, p.note) };

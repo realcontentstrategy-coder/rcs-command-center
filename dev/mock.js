@@ -207,7 +207,7 @@
   async function handleRaw(action, p) {
     if (!p.pw && !['form_get', 'form_save'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
-    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
+    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin', 'bible_generate'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
       case 'admin_ping': await wait(150); return { ok: true, admin: true };
       case 'finance_config': await wait(150); return { ok: true, name: 'Finance (fake)' };
@@ -259,6 +259,13 @@
           c('edvid','Editing','Video editing guide (_edvid)','missing'), ...(adm ? [c('contract','Confidential','Signed contract','ok',1,{admin:true})] : [])];
         return { ok: true, brand: { at: new Date().toISOString(), folder: { name: '09 - Test client (12/M)', url: u }, checks, tops: [],
           naming: [{ now: 'Videos (by month)', template: 'Videos & Content' }], files: [{ path: 'Brand Assets', name: 'LOGO_test.png', url: u, type: 'image/png', updated: '2026-10-01' }] } }; }
+      case 'bible': case 'bible_save': case 'bible_generate': { await wait(action === 'bible_generate' ? 1500 : 200); const o = onbLoad(); o.bibles = o.bibles || {};
+        const l = o.links.find(x => x.key === p.key), out = () => ({ ok: true, eligible: !!(l && l.submitted), submitted: l ? l.submitted : '', versions: o.bibles[p.key] ? 1 : 0, bible: o.bibles[p.key] || null });
+        if (action === 'bible_generate') { if (!l || !l.submitted) return { ok: false, error: 'Only for new clients who sent the onboarding form in the panel.' };
+          const now = new Date().toISOString(), v = (o.bibles[p.key]?.v || 0) + 1;
+          o.bibles[p.key] = { v, status: 'draft', lang: p.lang, by: 'AI', created: now, updated: now, text: '# Social Media Strategy\nTest draft made by the local test mode.\n## 1. Diagnosis\nThe business **sells** things. [to confirm with the client: years in business]\n- point one\n- point two\n## 2. Objectives\n### Objective 1: Leads\nKPIs:\n1. DMs\n2. Calls\n# Content Plan\n## Pillars\n### 1. Education\nText.' }; }
+        if (action === 'bible_save') { if (!o.bibles[p.key]) return { ok: false, error: 'No draft yet' }; Object.assign(o.bibles[p.key], { text: p.text, status: p.status, by: 'team', updated: new Date().toISOString() }); }
+        onbSave(o); return out(); }
       case 'onb_link_get': { await wait(100); const l = onbLoad().links.find(x => x.key === p.key); return { ok: true, link: l ? { token: l.token, active: l.active } : null }; }
       case 'form_get': case 'form_save': { await wait(300); const o = onbLoad(), l = o.links.find(x => x.token === p.t && x.active);
         if (!l) return { ok: false, code: 'bad_link', error: "This link isn't valid anymore. Ask RCS for a new one." };
