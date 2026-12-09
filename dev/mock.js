@@ -205,9 +205,9 @@
   // answers go through JSON like the real server, so the panel never shares objects with the fake data
   async function handle(action, p) { const out = await handleRaw(action, p); return out && JSON.parse(JSON.stringify(out)); }
   async function handleRaw(action, p) {
-    if (!p.pw && !['form_get', 'form_save', 'portal_get', 'portal_mark', 'portal_review'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
+    if (!p.pw && !['form_get', 'form_save', 'portal_get', 'portal_mark', 'portal_review', 'shooter_get', 'shooter_mark'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
-    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin', 'bible_generate', 'script_rcs_approve'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
+    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin', 'bible_generate', 'script_rcs_approve', 'shooter_link', 'shooter_link_get', 'shooter_links'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
       case 'admin_ping': await wait(150); return { ok: true, admin: true };
       case 'finance_config': await wait(150); return { ok: true, name: 'Finance (fake)' };
@@ -259,6 +259,19 @@
           c('edvid','Editing','Video editing guide (_edvid)','missing'), ...(adm ? [c('contract','Confidential','Signed contract','ok',1,{admin:true})] : [])];
         return { ok: true, brand: { at: new Date().toISOString(), folder: { name: '09 - Test client (12/M)', url: u }, checks, tops: [],
           naming: [{ now: 'Videos (by month)', template: 'Videos & Content' }], files: [{ path: 'Brand Assets', name: 'LOGO_test.png', url: u, type: 'image/png', updated: '2026-10-01' }] } }; }
+      case 'shooter_links': await wait(100); return { ok: true, links: (onbLoad().slinks || []).map(({ token, ...l }) => l) };
+      case 'shooter_link_get': { const l = (onbLoad().slinks || []).find(x => x.person === p.person); return { ok: true, link: l ? { token: l.token, active: l.active } : null }; }
+      case 'shooter_link': { await wait(150); const o = onbLoad(); o.slinks = o.slinks || []; let l = o.slinks.find(x => x.person === p.person);
+        const tok = () => Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+        if (!l) { l = { person: p.person, token: tok(), active: true, created: new Date().toISOString(), opened: '' }; o.slinks.push(l); }
+        else { if (p.mode === 'new') l.token = tok(); l.active = p.mode !== 'off'; } onbSave(o); return { ok: true, person: l.person, token: l.token, active: l.active }; }
+      case 'shooter_get': case 'shooter_mark': { await wait(300); const o = onbLoad(), l = (o.slinks || []).find(x => x.token === p.s && x.active);
+        if (!l) return { ok: false, code: 'bad_link', error: "This link isn't valid anymore. Ask RCS for a new one." };
+        o.sh = o.sh || { onpod: { scripts: [{ row: 31, title: 'S31_Studio tour', posting: '2026-12-16', script: 'Hook 1: This is where the magic happens.\n\nWalk through the studio and show each set.' }], recent: [] },
+          lakehouse: { scripts: [{ row: 32, title: 'S32_Work permit question', posting: '2026-12-17', script: 'Hook 1: Is your work permit expiring?\n\nHere is what to do first.' }], recent: [] } };
+        if (action === 'shooter_mark') { const c = o.sh[p.key]; if (!c) return { ok: false, error: "This client isn't assigned to you." };
+          const from = p.done !== false ? c.scripts : c.recent, to = p.done !== false ? c.recent : c.scripts, i = from.findIndex(x => x.row === p.row); const [s] = from.splice(i, 1); to.push(s); onbSave(o); return { ok: true }; }
+        onbSave(o); return { ok: true, name: 'Test shooter', clients: [{ key: 'onpod', name: 'OnPod', ...o.sh.onpod }, { key: 'lakehouse', name: 'Lakehouse', ...o.sh.lakehouse }] }; }
       case 'client_feedback': await wait(150); return { ok: true, feedback: (onbLoad().fb || []), rcs: (onbLoad().rcs || []) };
       case 'script_rcs_approve': { await wait(200); const o = onbLoad(); o.rcs = (o.rcs || []).filter(x => !(x.key === p.key && x.row === p.row));
         if (!p.undo) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(p.text || '').replace(/\r/g, '').trim()));

@@ -19,10 +19,10 @@ const personOf = name => PEOPLE.find(p => p.name === who(name));
 
 // ── Admin screen ──
 const PP = {list: null, edit: null, msg: ''};
-const ROLES = {admin: 'Admin', manager: 'Account manager', editor: 'Editor', staff: 'Team', other: 'Other'};
+const ROLES = {admin: 'Admin', manager: 'Account manager', editor: 'Editor', shooter: 'Video shooter', staff: 'Team', other: 'Other'};
 async function loadPeopleAdmin(){
   if (!APW) return;
-  try { PP.list = (await api('people_admin')).people; } catch (err) { PP.msg = "Couldn't read: " + (err.message || err.code); }
+  try { const [a, l] = await Promise.all([api('people_admin'), api('shooter_links')]); PP.list = a.people; PP.links = l.links; } catch (err) { PP.msg = "Couldn't read: " + (err.message || err.code); }
   renderPeople();
 }
 // names written in the sheets (editor column) with how many videos, and whether they match a person
@@ -50,7 +50,7 @@ function renderPeople(){
     ${list.map(p => `<tr class="${p.active ? '' : 'faint'}"><th>${esc(p.name)}${p.active ? '' : ' <small>(inactive)</small>'}</th><td>${esc(p.short || '—')}</td><td>${ROLES[p.role] || p.role}</td>
       <td style="white-space:normal">${(p.clients || []).map(k => `<span class="chip-s">${esc(cl(k))}</span>`).join(' ') || '<span class="faint">—</span>'}</td>
       <td style="white-space:normal">${[...new Set([...(p.aliases || []), ...used(p).map(x => x[0])])].map(a => `<span class="chip-s">${esc(a)}</span>`).join(' ') || '<span class="faint">—</span>'}</td>
-      <td><button class="btn-sm" data-edit="${esc(p.id)}" type="button">Edit</button></td></tr>`).join('')}
+      <td style="white-space:nowrap"><button class="btn-sm" data-edit="${esc(p.id)}" type="button">Edit</button>${p.role === 'shooter' ? shooterBtns(p) : ''}</td></tr>`).join('')}
     </tbody></table>
     <p class="faint fin-note">Saved in the "Pessoas" tab of the panel's data sheet. Never pay or rates here. "Code" is the short name used in Tasks (Let, Leo…). Managers' clients decide who gets each client's automatic tasks.</p>`;
 }
@@ -80,7 +80,27 @@ async function savePersonApi(person){
   setPeople(PP.list.map(({email, notes, ...x}) => x)); scheduleBuild(); renderPeople(); fillViewAs();
   return saved;
 }
+// video shooter: secret link to client.html#s=TOKEN with their clients' scripts to record (apps-script/Shooter.gs)
+function shooterBtns(p){
+  const l = (PP.links || []).find(x => x.person === p.id);
+  return l ? ` <button class="btn-sm" data-sl="copy" data-p="${esc(p.id)}" type="button" title="${l.opened ? 'Opened' : 'Not opened yet'}">Copy link</button><button class="btn-sm" data-sl="${l.active ? 'off' : 'on'}" data-p="${esc(p.id)}" type="button">${l.active ? 'Turn off' : 'Turn on'}</button><button class="btn-sm" data-sl="new" data-p="${esc(p.id)}" type="button" title="The old link stops working">New link</button>`
+    : ` <button class="btn-sm btn-primary" data-sl="new" data-p="${esc(p.id)}" type="button">Create link</button>`;
+}
+async function shooterAct(id, mode){
+  const url = tok => new URL('client.html#s=' + tok, location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '')).href;
+  try {
+    if (mode === 'copy') { const j = await api('shooter_link_get', {person: id}); await navigator.clipboard.writeText(url(j.link.token)); PP.msg = 'Shooter link copied. Send it to them.'; }
+    else {
+      if (mode === 'new' && (PP.links || []).some(x => x.person === id) && !confirm('Create a new link? The current one stops working.')) return;
+      const j = await api('shooter_link', {person: id, mode});
+      if (mode === 'new') { try { await navigator.clipboard.writeText(url(j.token)); } catch {} PP.msg = 'Link created and copied. Send it to them.'; }
+      PP.links = (await api('shooter_links')).links;
+    }
+  } catch (err) { PP.msg = "Couldn't: " + (err.message || err.code); }
+  renderPeople();
+}
 $('people-body').addEventListener('click', async e => {
+  const sl = e.target.closest('[data-sl]'); if (sl) { shooterAct(sl.dataset.p, sl.dataset.sl); return; }
   const ed = e.target.closest('[data-edit]'); if (ed) { openPerson(PP.list.find(p => p.id === ed.dataset.edit)); return; }
   const b = e.target.closest('.loose-row button'); if (!b) return;
   const row = b.closest('.loose-row'), name = row.dataset.name;

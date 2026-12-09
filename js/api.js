@@ -6,7 +6,7 @@ const CAT_TO_STAGE = {ideia:'idea', roteiro:'script', a_gravar:'torecord', filma
   aguardando_cliente:'client', aprovado:'approved', agendado:'scheduled', postado:'posted', outros:'canceled'};
 
 // Admin actions carry the admin password (kept only for this browser tab) and always go by POST, never in the URL.
-const ADMIN_ACTIONS = ['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin', 'bible_generate', 'script_rcs_approve'];
+const ADMIN_ACTIONS = ['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin', 'bible_generate', 'script_rcs_approve', 'shooter_link', 'shooter_link_get', 'shooter_links'];
 let APW = sessionStorage.getItem('rcs_apw') || '';
 async function api(action, params = {}, post = false){
   let j;

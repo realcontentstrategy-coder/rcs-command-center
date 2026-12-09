@@ -101,6 +101,7 @@ function handlePublic(action, p) {
   const cache = CacheService.getScriptCache(), slot = "pub_" + Math.floor(Date.now() / 60000), n = Number(cache.get(slot) || 0);
   if (n > 120) return { ok: false, code: "busy", error: "Too many requests. Try again in a minute." };
   cache.put(slot, String(n + 1), 120);
+  if (/^shooter_/.test(action)) return handleShooter(action, p);
   const link = onbByToken(p.t);
   if (!link) return { ok: false, code: "bad_link", error: "This link isn't valid anymore. Ask RCS for a new one." };
   try {

@@ -3,13 +3,16 @@
 // scripts of their contents in "To record", reads them in the teleprompter and marks them recorded, which moves
 // the content to Recorded in their calendar. The token stays in the URL hash, so it isn't sent to GitHub Pages.
 const C_API = 'https://script.google.com/macros/s/AKfycbwoiQpw0B0yMp-wPyxPj2SE9kSrDq8vBDlofYQMuzqsE_baQYhTw4PRslmnORXoehJzAQ/exec';   // same as js/api.js
-const TOKEN = (location.hash.match(/t=([a-f0-9]{64})/) || [])[1] || '';
-const C = {name: '', scripts: [], recent: [], approve: [], cur: null, open: {}, asking: null};
+// #t= the client's link · #s= a video shooter's link (their assigned clients; no approvals)
+const SHOOTER = /[#&]s=/.test(location.hash);
+const TOKEN = (location.hash.match(/[ts]=([a-f0-9]{64})/) || [])[1] || '';
+const C = {name: '', scripts: [], recent: [], approve: [], clients: [], cur: null, open: {}, asking: null};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function call(action, params){
-  if (window.RCS_MOCK) return window.RCS_MOCK(action, {t: TOKEN, ...params});
-  const r = await fetch(C_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action, t: TOKEN, ...params})});
+  const tk = SHOOTER ? {s: TOKEN} : {t: TOKEN};
+  if (window.RCS_MOCK) return window.RCS_MOCK(action, {...tk, ...params});
+  const r = await fetch(C_API, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({action, ...tk, ...params})});
   return r.json();
 }
 const words = t => (String(t).match(/\S+/g) || []).length;
@@ -18,11 +21,11 @@ const day = s => { const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); return
 function toast(t){ const d = document.createElement('div'); d.className = 'c-toast'; d.setAttribute('role', 'status'); d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3200); }
 function render(){
   const card = (s, done) => `<article class="c-card ${done ? 'c-done' : ''}">
-    <h3>${esc(s.title)}</h3>
+    <h3>${esc(s.title)}</h3>${SHOOTER && C.clients.length > 1 ? `<p class="c-client">${esc(s.client)}</p>` : ''}
     <p class="c-meta">${s.posting ? 'Posting ' + day(s.posting) + ' · ' : ''}${s.script ? words(s.script) + ' words · about ' + dur(s.script) : 'No script yet'}</p>
     ${!done && s.script ? `<p class="c-prev">${esc(s.script)}</p>` : ''}
-    <div class="c-acts">${done ? `<span class="c-meta" style="margin:0">Marked as recorded</span><button class="f-btn ghost" type="button" data-undo="${s.row}">Undo</button>`
-      : `${s.script ? `<button class="f-btn" type="button" data-tp-open="${s.row}">Open teleprompter</button>` : ''}<button class="f-btn ghost" type="button" data-rec="${s.row}">I recorded this</button>`}</div></article>`;
+    <div class="c-acts">${done ? `<span class="c-meta" style="margin:0">Marked as recorded</span><button class="f-btn ghost" type="button" data-undo="${s.row}" data-key="${esc(s.key || '')}">Undo</button>`
+      : `${s.script ? `<button class="f-btn" type="button" data-tp-open="${s.row}" data-key="${esc(s.key || '')}">Open teleprompter</button>` : ''}<button class="f-btn ghost" type="button" data-rec="${s.row}" data-key="${esc(s.key || '')}">${SHOOTER ? 'Recorded' : 'I recorded this'}</button>`}</div></article>`;
   const ap = s => `<article class="c-card c-ap" data-ap="${s.row}">
     <h3>${esc(s.title)}</h3>
     <p class="c-meta">${s.posting ? 'Posting ' + day(s.posting) + ' · ' : ''}${words(s.script)} words · about ${dur(s.script)}</p>
@@ -34,6 +37,12 @@ function render(){
       : `<div class="c-acts"><button class="f-btn" type="button" data-approve="${s.row}">Approve</button><button class="f-btn ghost" type="button" data-ask="${s.row}">Ask for changes</button></div>`}</article>`;
   const hero = C.approve.length && !C.scripts.length ? ['Scripts to approve', 'Read each script and approve it, or tell us what to change. Approved scripts move to your recording list.']
     : [`${C.name ? esc(C.name) + ', ready' : 'Ready'} to record`, "These are the videos waiting for you. Open the teleprompter, record, and mark each one when it's done so our team starts editing."];
+  if (SHOOTER) { $('c-main').innerHTML = `<section class="f-hero"><h1>${C.name ? 'Hi ' + esc(C.name) + ', ready' : 'Ready'} to record</h1>
+      <p>Scripts waiting to be recorded for your clients. Open the teleprompter with the client, record, and mark each one when it's done.</p></section>
+    ${C.clients.length ? C.clients.map(cl => { const sc = C.scripts.filter(s => s.key === cl.key), rc = C.recent.filter(s => s.key === cl.key);
+      return `<h2 class="c-h">${esc(cl.name)} · ${sc.length} to record</h2>${sc.length ? `<div class="c-list">${sc.map(s => card(s, false)).join('')}</div>` : '<div class="c-empty">Nothing to record for this client right now.</div>'}
+        ${rc.length ? `<div class="c-list" style="margin-top:-28px">${rc.map(s => card(s, true)).join('')}</div>` : ''}`; }).join('')
+      : '<div class="c-empty">No clients are assigned to you yet. Ask RCS.</div>'}`; return; }
   $('c-main').innerHTML = `<section class="f-hero"><h1>${hero[0]}</h1><p>${hero[1]}</p></section>
     ${C.approve.length ? `<h2 class="c-h">Scripts to approve (${C.approve.length})</h2><div class="c-list">${C.approve.map(ap).join('')}</div>` : ''}
     ${C.approve.length ? `<h2 class="c-h">To record (${C.scripts.length})</h2>` : ''}
@@ -43,15 +52,19 @@ function render(){
 }
 async function load(){
   if (!TOKEN) { $('c-main').innerHTML = '<div class="f-error">This link is incomplete. Please use the full link RCS sent you.</div>'; return; }
-  $('c-form-link').href = 'form.html#t=' + TOKEN;
-  try { const j = await call('portal_get', {}); if (!j.ok) throw new Error(j.error); Object.assign(C, {name: j.name, scripts: j.scripts, recent: j.recent, approve: j.approve || []}); render(); }
+  if (SHOOTER) $('c-form-link').hidden = true; else $('c-form-link').href = 'form.html#t=' + TOKEN;
+  try {
+    if (SHOOTER) { const j = await call('shooter_get', {}); if (!j.ok) throw new Error(j.error);
+      const tag = (cl, l) => l.map(s => ({...s, key: cl.key, client: cl.name}));
+      Object.assign(C, {name: j.name, clients: j.clients, scripts: j.clients.flatMap(cl => tag(cl, cl.scripts)), recent: j.clients.flatMap(cl => tag(cl, cl.recent)), approve: []}); render(); return; }
+    const j = await call('portal_get', {}); if (!j.ok) throw new Error(j.error); Object.assign(C, {name: j.name, scripts: j.scripts, recent: j.recent, approve: j.approve || []}); render(); }
   catch (e) { $('c-main').innerHTML = `<div class="f-error">${esc(e.message || "Couldn't open your scripts.")}</div>`; }
 }
-async function mark(row, done){
-  const s = (done ? C.scripts : C.recent).find(x => x.row === row); if (!s) return;
+async function mark(row, done, key){
+  const s = (done ? C.scripts : C.recent).find(x => x.row === row && (!key || x.key === key)); if (!s) return;
   document.querySelectorAll(`[data-rec="${row}"],[data-undo="${row}"]`).forEach(b => { b.disabled = true; b.textContent = 'Saving…'; });
   try {
-    const j = await call('portal_mark', {row, title: s.title, done}); if (!j.ok) throw new Error(j.error);
+    const j = await call(SHOOTER ? 'shooter_mark' : 'portal_mark', {row, title: s.title, done, key: s.key}); if (!j.ok) throw new Error(j.error);
     if (done) { C.scripts = C.scripts.filter(x => x !== s); C.recent.unshift({...s, at: new Date().toISOString()}); toast('Marked as recorded. Thank you!'); }
     else { C.recent = C.recent.filter(x => x !== s); C.scripts.push(s); toast('Back on your list.'); }
     render();
@@ -66,10 +79,10 @@ function tpSet(){
   $('tp').classList.toggle('playing', TP.playing);
   localStorage.setItem('rcs_tp_speed', TP.speed); localStorage.setItem('rcs_tp_size', TP.size); localStorage.setItem('rcs_tp_mirror', TP.mirror ? '1' : '0');
 }
-function tpOpen(row){
-  const s = C.scripts.find(x => x.row === row); if (!s) return; C.cur = s;
+function tpOpen(row, key){
+  const s = C.scripts.find(x => x.row === row && (!key || x.key === key)); if (!s) return; C.cur = s;
   $('tp-text').textContent = s.script;
-  $('tp-end').innerHTML = `<button class="f-btn" type="button" data-rec="${s.row}" data-tp-done="1">I recorded this</button>`;
+  $('tp-end').innerHTML = `<button class="f-btn" type="button" data-rec="${s.row}" data-key="${esc(s.key || '')}" data-tp-done="1">${SHOOTER ? 'Recorded' : 'I recorded this'}</button>`;
   $('tp').hidden = false; $('tp-scroll').scrollTop = 0; TP.playing = false; tpSet(); document.body.style.overflow = 'hidden';
   if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => TP.lock = l).catch(() => {});
 }
@@ -107,9 +120,9 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('click', e => {
   const o = e.target.closest('[data-tp-open]'), r = e.target.closest('[data-rec]'), u = e.target.closest('[data-undo]');
-  if (o) tpOpen(Number(o.dataset.tpOpen));
-  if (r) { if (r.dataset.tpDone) tpClose(); mark(Number(r.dataset.rec), true); }
-  if (u) mark(Number(u.dataset.undo), false);
+  if (o) tpOpen(Number(o.dataset.tpOpen), o.dataset.key);
+  if (r) { if (r.dataset.tpDone) tpClose(); mark(Number(r.dataset.rec), true, r.dataset.key); }
+  if (u) mark(Number(u.dataset.undo), false, u.dataset.key);
   const mo = e.target.closest('[data-more]'), a = e.target.closest('[data-approve]'), k = e.target.closest('[data-ask]'), sd = e.target.closest('[data-send]');
   if (mo) { C.open[Number(mo.dataset.more)] = true; render(); }
   if (k) { C.asking = Number(k.dataset.ask); C.open[C.asking] = true; render(); $('c-ask-text').focus(); }

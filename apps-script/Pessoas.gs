@@ -6,7 +6,7 @@
 // Email and notes go only to admin.
 // ============================================================
 const PEOPLE_COLS = ["id", "name", "short", "role", "clients", "aliases", "email", "active", "notes", "updated"];
-const PEOPLE_ROLES = ["admin", "manager", "editor", "staff", "other"];
+const PEOPLE_ROLES = ["admin", "manager", "editor", "shooter", "staff", "other"];
 const PEOPLE_SEED = [
   ["p_leo", "Leo", "Leo", "admin", "", ""],
   ["p_let", "Letícia", "Let", "admin", "rcs", ""],
