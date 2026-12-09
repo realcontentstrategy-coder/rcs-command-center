@@ -140,7 +140,7 @@ function miniStrip(key){
 }
 function buildOverview(){
   renderAI();
-  const act = SOURCES.filter(s => enabled[s.key]);
+  const act = SOURCES.filter(shown);
   const head = `<div class="crow head"><span>Client</span><span>Status</span><span>Current cycle</span><span class="n">Late</span><span class="n">7 days</span><span class="n">Payment</span><span>${tip('Scripts ahead', 'Weeks of videos with a script, at the contract pace. Bar up to 4 weeks: light = planned, middle = with script, dark = ready; the mark is 2 weeks.')}</span><span>3 weeks before · today · 3 weeks after</span><span></span></div>`;
   const aheadList = act.filter(s => STATE[s.key].rows?.length).map(s => ({s, a: contentAhead(s)}));
   const aheadOf = Object.fromEntries(aheadList.map(x => [x.s.key, x.a]));

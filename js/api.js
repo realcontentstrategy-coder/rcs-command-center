@@ -5,8 +5,12 @@ let TASKS = [], TASKS_READY = false, AI = null, SERVER_AT = null, CATS = {};
 const CAT_TO_STAGE = {ideia:'idea', roteiro:'script', a_gravar:'torecord', filmado:'recorded', em_edicao:'editing', revisao_interna:'edited',
   aguardando_cliente:'client', aprovado:'approved', agendado:'scheduled', postado:'posted', outros:'canceled'};
 
+// Admin actions carry the admin password (kept only for this browser tab) and always go by POST, never in the URL.
+const ADMIN_ACTIONS = ['admin_ping', 'payout', 'payout_mark'];
+let APW = sessionStorage.getItem('rcs_apw') || '';
 async function api(action, params = {}, post = false){
   let j;
+  if (ADMIN_ACTIONS.includes(action)) { params = {...params, apw: APW}; post = true; }
   if (window.RCS_MOCK) j = await window.RCS_MOCK(action, {pw: PW, ...params});   // modo de teste local
   else {
     let res;
@@ -15,6 +19,7 @@ async function api(action, params = {}, post = false){
     if (!res.ok) throw Object.assign(new Error('Server answered ' + res.status), {code:'http'});
     j = await res.json();
   }
+  if (!j.ok && ['admin_required', 'no_admin_password'].includes(j.code) && action !== 'admin_ping' && typeof setAdmin === 'function') setAdmin(false);
   if (!j.ok) throw Object.assign(new Error(j.error || 'Error'), {code: j.code || 'server'});
   return j;
 }

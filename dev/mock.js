@@ -178,7 +178,9 @@
   async function handleRaw(action, p) {
     if (!p.pw) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
+    if (['admin_ping', 'payout', 'payout_mark'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
+      case 'admin_ping': await wait(150); return { ok: true, admin: true };
       case 'ping': await wait(150); return { ok: true };
       case 'data': await wait(400); return { ok: true, data: data(), tasks: loadTasks(), ai: aiState };
       case 'tasks': await wait(150); return { ok: true, tasks: loadTasks(), ai: aiState };

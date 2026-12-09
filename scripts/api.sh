@@ -19,6 +19,8 @@ for a in "$@"; do
 done
 PW=${RCS_PW:-$(cat ~/.rcs-pw 2>/dev/null)}
 [ -n "$PW" ] || { echo "Falta a senha: o Leo cria ~/.rcs-pw com a senha da equipe (uma linha)."; exit 1; }
+# Ações de administrador (payout, payout_mark): senha de administrador em ~/.rcs-admin-pw (criada pelo Leo) ou $RCS_APW.
+APW=${RCS_APW:-$(cat ~/.rcs-admin-pw 2>/dev/null)}
 URL=$(grep -o "https://script.google.com/macros/s/[A-Za-z0-9_-]*/exec" js/api.js | head -1)
 
 case "$ACTION" in
@@ -27,7 +29,7 @@ case "$ACTION" in
     [ $WRITE = 1 ] || { echo "Bloqueado: '$ACTION' grava ou gasta API e não tem simulação. Use --write se for de propósito."; exit 1; } ;;
 esac
 
-BODY=$(printf '%s' "$PARAMS" | jq -c --arg a "$ACTION" --arg pw "$PW" '. + {action:$a, pw:$pw}') || { echo "Parâmetros não são JSON válido."; exit 1; }
+BODY=$(printf '%s' "$PARAMS" | jq -c --arg a "$ACTION" --arg pw "$PW" --arg apw "$APW" '. + {action:$a, pw:$pw} + (if $apw != "" then {apw:$apw} else {} end)') || { echo "Parâmetros não são JSON válido."; exit 1; }
 OUT=$(curl -sL --max-time 300 -H 'Content-Type: text/plain;charset=utf-8' --data-binary "$BODY" "$URL")
 printf '%s' "$OUT" | jq -e . >/dev/null 2>&1 || { echo "Resposta não é JSON:"; printf '%s\n' "$OUT" | head -c 600; echo; exit 1; }
 if [ $FULL = 1 ]; then printf '%s' "$OUT" | jq .

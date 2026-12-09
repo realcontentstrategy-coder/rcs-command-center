@@ -4,7 +4,7 @@ const scheduleBuild = () => { clearTimeout(buildTimer); buildTimer = setTimeout(
 function buildAll(){
   ALL = [];
   SOURCES.forEach(s => {
-    if (!enabled[s.key]) return;
+    if (!shown(s)) return;
     (STATE[s.key].rows || []).forEach(r => {
       let ns = r.cat ? (CAT_TO_STAGE[r.cat] || normalizeStatus(r.status)) : normalizeStatus(r.status); if (ns === 'canceled') return;
       const row = {...r, _client:s.name, _key:s.key, _date:parseDate(r.postingDate), _deliv:parseDate(r.deliveryDate), _delivered:parseDate(r.deliveredDate)};
@@ -16,11 +16,11 @@ function buildAll(){
   ROWS = ALL.filter(r => r._date ? r._date >= sinceD : !isDone(r));
   buildSync(); buildAlerts(); buildLegends(); buildOverview(); buildTimelines(); buildFilters(); renderQueue(); buildEditors(); buildSourceList(); fillTaskSelects();
   if (openEditor) openEditorQueue(openEditor);
-  const act = SOURCES.filter(s => enabled[s.key]);
+  const act = SOURCES.filter(shown);
   if (wantAI && act.length && act.every(s => STATE[s.key].state !== 'loading')) { wantAI = false; runAI(); }
 }
 function buildSync(){
-  const act = SOURCES.filter(s => enabled[s.key]);
+  const act = SOURCES.filter(shown);
   const loading = act.filter(s => STATE[s.key].state === 'loading').length;
   const errs = act.filter(s => STATE[s.key].state === 'err').length;
   const times = act.map(s => STATE[s.key].storedAt).filter(Boolean);
@@ -31,7 +31,7 @@ function buildSync(){
   $('sync-dot').className = 'sync-dot ' + cls; $('sync-text').textContent = txt;
 }
 function buildAlerts(){
-  const act = SOURCES.filter(s => enabled[s.key]); const errSrc = act.filter(s => STATE[s.key].state === 'err');
+  const act = SOURCES.filter(shown); const errSrc = act.filter(s => STATE[s.key].state === 'err');
   const strip = $('alert-strip');
   if (!errSrc.length) { strip.hidden = true; strip.innerHTML = ''; return; }
   const permit = errSrc.some(s => STATE[s.key].code === 'approval_required') ? '<button class="btn-sm btn-primary" data-act="permit">Allow access</button>' : '';

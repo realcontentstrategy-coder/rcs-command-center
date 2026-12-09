@@ -90,7 +90,8 @@ async function loadCalendar(refresh){
   CAL.loading = false; $('cal-refresh').disabled = false;
 }
 function initCalendar(){
-  $('cal-client').innerHTML = SOURCES.map(s => `<option value="${s.key}">${esc(s.name)}</option>`).join('');
+  if (!inView(srcOf(CAL.key) || {})) CAL.key = (SOURCES.find(inView) || SOURCES[0]).key;
+  $('cal-client').innerHTML = SOURCES.filter(inView).map(s => `<option value="${s.key}">${esc(s.name)}</option>`).join('');
   if (!SOURCES.some(s => s.key === CAL.key)) CAL.key = SOURCES[0].key;
   $('cal-client').value = CAL.key;
   $('cal-status').innerHTML = '<option value="">All statuses</option><option value="__open">Open (not posted or canceled)</option>' +

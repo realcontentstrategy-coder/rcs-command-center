@@ -342,3 +342,12 @@ table.cal-sheet .cal-in{height:26px;border:2px solid #1a73e8;border-radius:0;bac
 .abar>b{position:absolute;top:-1px;bottom:-1px;width:2px;background:var(--fg2);opacity:.55}
 .ahead.low .abar .as{background:#e8a0a0}
 .ahead-strip{margin:0 0 12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--red) 10%,var(--bg2));color:var(--fg);font-size:13px}
+
+/* admin area and "view as" (step 2) */
+body:not(.is-admin) .admin-only{display:none !important}
+.view-banner{margin:0 0 12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--purple) 12%,var(--bg2));font-size:13px}
+body[data-role=editor] .nav-tab:not([data-view=queue]):not([data-view=editors]),
+body[data-role=client] .nav-tab:not([data-view=tasks]),
+body[data-role=client] #board-mode,body[data-role=client] #prod-client,body[data-role=client] #prod-person,body[data-role=client] #task-status,
+body[data-role=editor] #btn-editor-back,body[data-role=editor] #f-editor{display:none}
+body[data-role=client] .prod-card{pointer-events:none;cursor:default}

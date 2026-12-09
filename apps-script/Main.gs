@@ -51,6 +51,7 @@ const CACHE_MINUTES = 15;
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (!p.action) return json(legacyData());           // painéis antigos
+  if (ADMIN_ACTIONS.indexOf(p.action) >= 0) return json({ ok: false, code: "post_only", error: "Admin actions only by POST." });
   return json(handle(p.action, p, p.pw));
 }
 function doPost(e) {
@@ -65,13 +66,26 @@ function legacyData() {
   try { return getAllClientsData(); }
   catch (error) { return { success: false, error: error.message, timestamp: new Date().toISOString() }; }
 }
+// Admin area (roadmap step 2): payout now, contracts and finance later. Needs ADMIN_PASSWORD in the script
+// properties (set by Leo/Letícia) on top of the team password; the panel sends it only by POST, never in the URL.
+const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark"];
+function adminCheck(apw) {
+  const expected = PropertiesService.getScriptProperties().getProperty("ADMIN_PASSWORD");
+  if (!expected) return { ok: false, code: "no_admin_password", error: "Set ADMIN_PASSWORD in the script properties." };
+  const cache = CacheService.getScriptCache(), fails = Number(cache.get("admin_fail") || 0);
+  if (fails >= 10) return { ok: false, code: "admin_locked", error: "Too many wrong admin passwords. Try again in 15 minutes." };
+  if (String(apw || "") !== expected) { cache.put("admin_fail", String(fails + 1), 900); return { ok: false, code: "admin_required", error: "Admin password required." }; }
+  return null;
+}
 function handle(action, p, pw) {
   const expected = PropertiesService.getScriptProperties().getProperty("TEAM_PASSWORD");
   if (!expected) return { ok: false, code: "no_password", error: "Set TEAM_PASSWORD in the script properties." };
   if (String(pw || "") !== expected) return { ok: false, code: "bad_password", error: "Wrong password." };
+  if (ADMIN_ACTIONS.indexOf(action) >= 0) { const denied = adminCheck(p.apw); if (denied) return denied; }
   try {
     switch (action) {
       case "ping": return { ok: true };
+      case "admin_ping": return { ok: true, admin: true };
       case "data": return { ok: true, data: getDataV3(p.refresh === "1" || p.refresh === true), tasks: listTasks(), ai: latestAI() };
       case "tasks": return { ok: true, tasks: listTasks(), ai: latestAI() };
       case "task_add": return { ok: true, task: addTask(p.task || {}) };

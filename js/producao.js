@@ -9,7 +9,7 @@ const PROD_INTO = {'Posted Trials':'Posted', 'Not approved - Re make':'Change'};
 const PROD_EDITING = ['Recorded', 'To edit', 'Change'];                                // the editor's deadline applies here
 const PROD_POSTED_DAYS = 14;
 const PROD = {client: ls.get('rcs_prod_client', '__all'), person: ls.get('rcs_prod_person', ''), loading: new Set(), dragKey: null, dragRow: null};
-const prodSources = () => SOURCES.filter(s => !s.off);
+const prodSources = () => SOURCES.filter(s => !s.off && inView(s));
 // Who on the team answers for a card at each stage (shown in Tasks with the person's "Production" switch on).
 // 'am' = the client's account manager; 'editor' = the video's editor (not a team column).
 const PROD_OWNER = {'Idea':'am', 'Need to create script':'am', 'Script - for approval':'Let', 'To record':'Let',

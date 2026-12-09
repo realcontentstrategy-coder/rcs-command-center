@@ -46,6 +46,11 @@ const defaultSince = () => ymd(new Date(TODAY.getFullYear(), TODAY.getMonth()-1,
 let enabled = ls.get('rcs_cc_enabled', null) || Object.fromEntries(SOURCES.map(s=>[s.key,!s.off]));
 let since = ls.get('rcs_cc_since', defaultSince());
 const STATE = {}; SOURCES.forEach(s => STATE[s.key] = {state:'idle', rows:[]});
+// "View as" (admin only, js/admin.js): role = 'all' | 'manager' | 'editor' | 'client', who = name or client key.
+// Only a preview of what each profile will see; the shared team password still opens everything.
+let VIEW = {role:'all', who:''};
+const inView = s => VIEW.role === 'manager' ? s.am === VIEW.who : VIEW.role === 'client' ? s.key === VIEW.who : true;
+const shown = s => enabled[s.key] && inView(s);
 
 // ── Utilidades ───────────────────────────────────────────────
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

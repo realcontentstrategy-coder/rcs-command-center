@@ -8,9 +8,9 @@
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/painel.css?v=26">
+<link rel="stylesheet" href="css/painel.css?v=27">
 </head>
-<body>
+<body data-role="all">
 
 <div class="cmdbar">
   <div class="cmdbar-inner">
@@ -25,6 +25,8 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
       <button class="nav-tab" data-view="editors">Editors</button>
     </div>
     <div class="cmdbar-actions">
+      <select class="filter-select admin-only" id="view-as" aria-label="View as"></select>
+      <button class="btn-sm" id="btn-admin" title="Admin area: payout, view as, finance">Admin</button>
       <button class="btn-sm" id="btn-sources">Sources</button>
       <button class="btn-sm" id="btn-logout" title="Sign out">Sign out</button>
       <button class="btn-sm btn-primary" id="btn-refresh" title="Reloads the sheets and runs a new AI analysis">↻ Refresh</button>
@@ -33,6 +35,7 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
 </div>
 
 <div class="main">
+  <div class="view-banner" id="view-banner" hidden></div>
   <div class="alert-strip" id="alert-strip" hidden></div>
 
   <div class="view active" id="view-overview">
@@ -113,7 +116,7 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 
   <div class="view" id="view-editors">
-    <div class="task-tools"><div class="seg" id="ed-mode"><button data-m="queue" class="on">Queue</button><button data-m="payout">Payout</button></div></div>
+    <div class="task-tools"><div class="seg admin-only" id="ed-mode"><button data-m="queue" class="on">Queue</button><button data-m="payout">Payout</button></div></div>
     <div id="payout-section" hidden></div>
     <div id="editor-grid-section"><div class="editor-grid" id="editor-grid"></div></div>
     <div id="editor-queue-section" hidden>
@@ -124,6 +127,15 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
+<div class="overlay" id="admin-login" hidden>
+  <form class="modal" id="admin-form" style="width:min(360px,100%)" autocomplete="off">
+    <h3 style="margin:0 0 6px">Admin area</h3>
+    <p class="muted" style="font-size:12px;margin:0 0 10px">Payout, view as and finance. Stays unlocked only while this tab is open.</p>
+    <div class="field"><label for="admin-pw">Admin password</label><input type="password" id="admin-pw" autocomplete="off" required style="width:100%"></div>
+    <div class="muted" id="admin-msg" style="font-size:12px;min-height:16px"></div>
+    <div class="modal-actions"><button class="btn-sm" id="admin-cancel" type="button">Cancel</button><button class="btn-sm btn-primary" id="admin-btn" type="submit">Unlock</button></div>
+  </form>
+</div>
 <div class="overlay" id="login" hidden style="background:var(--bg)">
   <form class="modal" id="login-form" style="width:min(360px,100%)" autocomplete="on">
     <h2>RCS Command Center</h2>
@@ -203,18 +215,19 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
-<script src="js/config.js?v=26"></script>
-<script src="js/api.js?v=26"></script>
-<script src="js/montagem.js?v=26"></script>
-<script src="js/visao-geral.js?v=26"></script>
-<script src="js/linha-do-tempo.js?v=26"></script>
-<script src="js/fila-editores.js?v=26"></script>
-<script src="js/atividades.js?v=26"></script>
-<script src="js/calendar.js?v=26"></script>
-<script src="js/cartao.js?v=26"></script>
-<script src="js/producao.js?v=26"></script>
-<script src="js/payout.js?v=26"></script>
-<script src="js/ia.js?v=26"></script>
-<script src="js/app.js?v=26"></script>
+<script src="js/config.js?v=27"></script>
+<script src="js/api.js?v=27"></script>
+<script src="js/montagem.js?v=27"></script>
+<script src="js/visao-geral.js?v=27"></script>
+<script src="js/linha-do-tempo.js?v=27"></script>
+<script src="js/fila-editores.js?v=27"></script>
+<script src="js/atividades.js?v=27"></script>
+<script src="js/calendar.js?v=27"></script>
+<script src="js/cartao.js?v=27"></script>
+<script src="js/producao.js?v=27"></script>
+<script src="js/payout.js?v=27"></script>
+<script src="js/admin.js?v=27"></script>
+<script src="js/ia.js?v=27"></script>
+<script src="js/app.js?v=27"></script>
 </body>
 </html>

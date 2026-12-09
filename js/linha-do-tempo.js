@@ -28,7 +28,7 @@ function timelineCard(s, ctx){
     <div class="tl" data-tl="${key}" data-ctx="${ctx}"><div class="tl-lab"><svg></svg></div><div class="tl-scroll"><svg class="tl-main"></svg></div><div class="tl-bl"><svg></svg></div></div>${list}</div>`;
 }
 function buildTimelines(){
-  const act = SOURCES.filter(s => enabled[s.key]).sort((a,b) => (CONTRACTS[b.key]?1:0) - (CONTRACTS[a.key]?1:0) || (b.target?1:0) - (a.target?1:0));
+  const act = SOURCES.filter(shown).sort((a,b) => (CONTRACTS[b.key]?1:0) - (CONTRACTS[a.key]?1:0) || (b.target?1:0) - (a.target?1:0));
   $('timelines').innerHTML = act.map(s => STATE[s.key].rows?.length ? timelineCard(s, 'tl')
     : `<div class="card tcard"><div class="tc-head"><h3>${esc(s.name)}</h3><span class="${STATE[s.key].state==='err'?'red':'muted'}">${STATE[s.key].state==='err'?esc(STATE[s.key].error):'Baixando…'}</span></div></div>`).join('');
   $('timelines').querySelectorAll('.tl').forEach(f => { drawTimeline(f); ro.observe(f); });

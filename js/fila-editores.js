@@ -9,7 +9,7 @@ function buildFilters(){
   fillSelect('f-editor', [...new Set(ROWS.map(r => String(r.editor||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'en')));
 }
 function renderQueue(){
-  const fc = $('f-client').value, fe = $('f-editor').value, fs = $('f-status').value, q = norm($('f-search').value);
+  const fc = $('f-client').value, fe = VIEW.role === 'editor' ? VIEW.who : $('f-editor').value, fs = $('f-status').value, q = norm($('f-search').value);
   let rows = fs === 'issues' ? ROWS.filter(r => rowIssues(r).length) : ROWS.filter(r => !isDone(r));
   if (fc) rows = rows.filter(r => r._client === fc);
   if (fe) rows = rows.filter(r => String(r.editor||'').trim() === fe);
