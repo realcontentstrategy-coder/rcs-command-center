@@ -207,7 +207,7 @@
   async function handleRaw(action, p) {
     if (!p.pw && !['form_get', 'form_save', 'portal_get', 'portal_mark', 'portal_review'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
-    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin', 'bible_generate'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
+    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin', 'bible_generate', 'script_rcs_approve'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
       case 'admin_ping': await wait(150); return { ok: true, admin: true };
       case 'finance_config': await wait(150); return { ok: true, name: 'Finance (fake)' };
@@ -259,7 +259,11 @@
           c('edvid','Editing','Video editing guide (_edvid)','missing'), ...(adm ? [c('contract','Confidential','Signed contract','ok',1,{admin:true})] : [])];
         return { ok: true, brand: { at: new Date().toISOString(), folder: { name: '09 - Test client (12/M)', url: u }, checks, tops: [],
           naming: [{ now: 'Videos (by month)', template: 'Videos & Content' }], files: [{ path: 'Brand Assets', name: 'LOGO_test.png', url: u, type: 'image/png', updated: '2026-10-01' }] } }; }
-      case 'client_feedback': await wait(150); return { ok: true, feedback: (onbLoad().fb || []) };
+      case 'client_feedback': await wait(150); return { ok: true, feedback: (onbLoad().fb || []), rcs: (onbLoad().rcs || []) };
+      case 'script_rcs_approve': { await wait(200); const o = onbLoad(); o.rcs = (o.rcs || []).filter(x => !(x.key === p.key && x.row === p.row));
+        if (!p.undo) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(p.text || '').replace(/\r/g, '').trim()));
+          o.rcs.push({ key: p.key, row: p.row, title: p.title, hash: [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''), at: new Date().toISOString(), action: 'approve' }); }
+        onbSave(o); return { ok: true, approved: !p.undo }; }
       case 'script_history': case 'script_log': { await wait(200); let all = []; try { all = JSON.parse(localStorage.getItem('rcs_mock_scripts_v1')) || []; } catch {}
         if (action === 'script_log') { const vs = all.filter(x => x.key === p.key && x.row === p.row), last = vs.length ? vs[vs.length - 1].text : null, now = Date.now();
           if (p.prev && p.prev !== last && p.prev !== p.text) all.push({ key: p.key, row: p.row, title: p.title, text: p.prev, source: 'sheet', at: new Date(now - 1000).toISOString() });

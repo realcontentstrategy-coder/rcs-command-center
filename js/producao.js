@@ -44,6 +44,7 @@ function prodCard(it){
   return `<div class="prod-card${saving ? ' saving' : ''}${late ? ' late' : ''}" draggable="true" data-key="${it.key}" data-row="${r.row}" title="Click to open · drag to change the status">
     <div class="prod-title">${esc(it.title)}</div>
     <div class="prod-meta">${PROD.client === '__all' ? `<span class="prod-client">${esc(it.src.name)}</span>` : ''}${r.v.editor ? chip('editor', r.v.editor, false).replace('<i>▾</i>', '') : ''}</div>
+    ${typeof rcsOk === 'function' && it.col === 'Script - for approval' ? `<div class="prod-fb ${rcsOk(it.key, r) ? 'ok' : ''}">${rcsOk(it.key, r) ? 'With the client' : 'Waiting for RCS approval'}</div>` : ''}
     ${typeof fbOpen === 'function' && fbOpen(it.key, r) ? `<div class="prod-fb" title="${esc(fbOpen(it.key, r).text)}">Client asked for changes</div>` : ''}
     <div class="prod-due${late ? ' late' : ''}">${late ? 'Late · ' : ''}${dueTxt}${TEAM.includes(prodOwner(it)) ? ` · <b>${esc(prodOwner(it))}</b>` : ''}</div></div>`;
 }
@@ -90,7 +91,7 @@ async function loadBoard(refresh, all){
     PROD.loading.add(key);
     try { const j = await api('calendar', {client: key, refresh: refresh ? '1' : ''}); CAL.data[key] = j.calendar; }
     catch (err) { calMsg(`Couldn't read ${SOURCES.find(s => s.key === key).name}: ${err.message || err.code || 'error'}`, true); }
-    PROD.loading.delete(key); fillBoardFilters(); renderBoard(); if (CAL.key === key) renderCalendar(); if (tMode !== 'production') renderTasks();
+    PROD.loading.delete(key); fillBoardFilters(); if (typeof refreshHashes === 'function') await refreshHashes(); renderBoard(); if (CAL.key === key) renderCalendar(); if (tMode !== 'production') renderTasks();
   }));
 }
 function openBoard(){ fillBoardFilters(); renderBoard(); loadBoard(false); if (typeof loadFeedback === 'function') loadFeedback(); }

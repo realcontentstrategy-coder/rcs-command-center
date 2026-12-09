@@ -7,7 +7,19 @@ const SE_WPM = 150;   // speaking pace used for the estimated length
 let SE = null;        // {key, row, title, base, versions}
 // what clients said on their scripts in the client area (approve / changes + comment), last 45 days
 let FEEDBACK = null;
-async function loadFeedback(){ try { FEEDBACK = (await api('client_feedback')).feedback; } catch { FEEDBACK = FEEDBACK || []; } renderBoard(); }
+// RCS approval (admin) comes before the client's: tied to the exact text, so any change asks for it again
+let RCSA = [];
+const HASH = new Map(), normScript = t => String(t || '').replace(/\r/g, '').trim();
+async function sha(t){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+async function refreshHashes(){
+  const todo = Object.values(CAL.data).flatMap(d => d.rows).filter(r => statusEn(r.v.status) === 'Script - for approval').map(r => normScript(r.v.script)).filter(t => !HASH.has(t));
+  for (const t of new Set(todo)) HASH.set(t, await sha(t));
+}
+const rcsOk = (key, r) => { const a = RCSA.find(x => x.key === key && x.row === r.row); return !!(a && a.hash === HASH.get(normScript(r.v.script))); };
+async function loadFeedback(){
+  try { const j = await api('client_feedback'); FEEDBACK = j.feedback; RCSA = j.rcs || []; } catch { FEEDBACK = FEEDBACK || []; }
+  await refreshHashes(); renderBoard();
+}
 const fbOf = (key, row) => (FEEDBACK || []).filter(f => f.key === key && f.row === row).sort((a, b) => b.at.localeCompare(a.at));
 // the latest client request for changes that the team hasn't answered yet (content still before the client's approval)
 const fbOpen = (key, r) => { const f = fbOf(key, r.row)[0]; return f && f.decision === 'changes' && ['Idea', 'Need to create script'].includes(statusEn(r.v.status)) ? f : null; };
@@ -38,6 +50,11 @@ function seMsg(t, bad){ $('se-msg').textContent = t; $('se-msg').className = bad
 function seHistory(){
   const vs = SE.versions || [], when = s => { const d = new Date(s); return isNaN(d) ? '' : fmtDate(d) + ' ' + d.toTimeString().slice(0, 5); };
   const outside = vs.length && vs[0].text !== SE.base, fb = fbOf(SE.key, SE.row);
+  const r = seRow(), inAppr = r && statusEn(r.v.status) === 'Script - for approval', ok = inAppr && rcsOk(SE.key, r), a = RCSA.find(x => x.key === SE.key && x.row === SE.row);
+  $('se-rcs').hidden = !inAppr;
+  $('se-rcs').innerHTML = !inAppr ? '' : ok
+    ? `<b>Approved by RCS</b> <span class="faint">${when(a.at)} · now with the client</span>${isAdmin() ? ' <button class="btn-sm" type="button" data-rcs="undo">Withdraw</button>' : ''}`
+    : `<b>Waiting for RCS approval</b> <span class="faint">${a ? 'the text changed after the last approval · ' : ''}the client only sees it after an admin approves</span>${isAdmin() ? ' <button class="btn-sm btn-primary" type="button" data-rcs="ok">Approve for the client</button>' : ''}`;
   $('se-hist').innerHTML = (fb.length ? `<div class="se-fb"><b>Client feedback</b>${fb.map(f => `<div class="se-fb-i ${f.decision}"><span class="faint">${when(f.at)} · ${f.decision === 'approve' ? 'approved' : 'asked for changes'}</span>${f.text ? `<div>${esc(f.text)}</div>` : ''}</div>`).join('')}</div>` : '')
     + (outside ? '<div class="se-note">The sheet has a newer text than the last version here (edited in the sheet). It will be kept in the history when you save.</div>' : '')
     + (vs.length ? vs.map((v, i) => `<button type="button" class="se-v" data-i="${i}"><b>${i === 0 && !outside ? 'Current' : when(v.at)}</b>
@@ -69,6 +86,18 @@ async function saveScript(status){
 $('se-form').addEventListener('submit', e => { e.preventDefault(); saveScript(''); });
 $('se-approve').addEventListener('click', () => saveScript($('se-approve').dataset.status));
 $('se-close').addEventListener('click', closeScript);
+const isAdmin = () => document.body.classList.contains('is-admin');
+$('se-rcs').addEventListener('click', async e => {
+  const b = e.target.closest('[data-rcs]'); if (!b || !SE) return;
+  if ($('se-text').value.replace(/\s+$/, '') !== SE.base) { seMsg('Save the script first, then approve it.', true); return; }
+  const undo = b.dataset.rcs === 'undo', {key, row, title} = SE; b.disabled = true;
+  try {
+    await api('script_rcs_approve', {key, row, title, text: SE.base, undo}, true);
+    RCSA = RCSA.filter(x => !(x.key === key && x.row === row));
+    if (!undo) { const t = normScript(SE.base); HASH.set(t, await sha(t)); RCSA.push({key, row, title, hash: HASH.get(t), at: new Date().toISOString(), action: 'approve'}); }
+    seHistory(); renderBoard(); seMsg(undo ? 'Approval withdrawn: the client no longer sees this script.' : 'Approved. The client now sees it in their area.');
+  } catch (err) { seMsg("Couldn't: " + (err.message || err.code), true); b.disabled = false; }
+});
 $('se-text').addEventListener('input', () => { $('se-stats').textContent = seStats($('se-text').value); });
 $('se-hist').addEventListener('click', e => {
   const b = e.target.closest('.se-v'); if (!b || !SE) return; const v = SE.versions[Number(b.dataset.i)];

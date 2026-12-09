@@ -25,7 +25,8 @@ function portalGet(link) {
     .map(r => ({ ...item(r), at: marks[r.row].at }));
   // scripts waiting for the client's approval, with what they said last time about that content
   const fb = feedbackRows(link.key);
-  const approve = cal.rows.filter(r => r.v.status === "Script - for approval").map(r => {
+  const apps = rcsApprovals(link.key);   // only scripts an RCS admin approved (this exact text) reach the client
+  const approve = cal.rows.filter(r => r.v.status === "Script - for approval" && rcsApproved(apps, link.key, r.row, r.v.script)).map(r => {
     const last = fb.filter(f => f.row === r.row).sort((a, b) => b.at.localeCompare(a.at))[0];
     return { ...item(r), last: last ? { decision: last.decision, text: last.text, at: last.at } : null };
   }).sort((a, b) => (a.posting || "9").localeCompare(b.posting || "9") || a.row - b.row);
@@ -54,7 +55,7 @@ function portalReview(link, row, title, decision, comment) {
   if (!(j >= 0 && j < ctx.body.length)) throw new Error("This video isn't in the calendar anymore.");
   const cur = calRowValues(ctx, ctx.body[j]);
   if (portalTitle(cur) !== String(title || "").trim()) throw new Error("This video changed in the calendar. Reload the page.");
-  if (cur.status !== "Script - for approval") throw new Error("This script isn't waiting for approval anymore. Reload the page.");
+  if (cur.status !== "Script - for approval" || !rcsApproved(rcsApprovals(link.key), link.key, row, cur.script)) throw new Error("This script isn't waiting for your approval anymore. Reload the page.");
   const to = decision === "approve" ? "To record" : "Need to create script";
   const res = calUpdate(link.key, row, { status: to }, { status: "Script - for approval" });
   if (res.conflict) throw new Error("This video changed in the calendar. Reload the page.");
@@ -76,3 +77,45 @@ function portalMark(link, row, title, done) {
     .setValues([[link.key, String(row), portalTitle(cur).slice(0, 200), done ? "recorded" : "undo", new Date().toISOString()]]);
   return { row: Number(row), status: to };
 }
+
+// ── RCS approval of scripts (decision of 2026-12-09): a script in "Script - for approval" is first approved by an
+// admin of RCS, and only then shows up for the client. The approval is tied to the exact text: if the script
+// changes afterwards, it has to be approved again. Kept in the panel's data (tab "Aprovações RCS"), not as a
+// sheet status, because the sheets' dropdowns aren't changed by code.
+const RCSA_COLS = ["key", "row", "title", "hash", "at", "action"];
+function rcsaSheet() {
+  const ss = getDataSpreadsheet(); let sh = ss.getSheetByName("Aprovações RCS");
+  if (!sh) { sh = ss.insertSheet("Aprovações RCS"); sh.getRange(1, 1, 1, RCSA_COLS.length).setValues([RCSA_COLS]).setFontWeight("bold"); sh.setFrozenRows(1); }
+  return sh;
+}
+function scriptHash(text) {
+  const b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text || "").replace(/\r/g, "").trim(), Utilities.Charset.UTF_8);
+  return b.map(x => ((x + 256) % 256).toString(16).padStart(2, "0")).join("");
+}
+// latest approval per client+row (an "undo" row cancels it)
+function rcsApprovals(key) {
+  const sh = rcsaSheet(), last = sh.getLastRow(), out = {}; if (last < 2) return out;
+  sh.getRange(2, 1, last - 1, RCSA_COLS.length).getDisplayValues().forEach(x => {
+    if (key && x[0] !== key) return;
+    const k = x[0] + ":" + x[1]; if (!out[k] || x[4] >= out[k].at) out[k] = { key: x[0], row: Number(x[1]), title: x[2], hash: x[3], at: x[4], action: x[5] };
+  });
+  Object.keys(out).forEach(k => { if (out[k].action !== "approve") delete out[k]; });
+  return out;
+}
+const rcsApproved = (apps, key, row, text) => { const a = apps[key + ":" + row]; return !!(a && a.hash === scriptHash(text)); };
+function scriptRcsApprove(key, row, title, text, undo) {
+  if (!CLIENTS.some(c => c.key === key)) throw new Error("Unknown client");
+  const ctx = calContext(key), j = Number(row) - ctx.first;
+  if (!(j >= 0 && j < ctx.body.length)) throw new Error("Row " + row + " not found");
+  const cur = calRowValues(ctx, ctx.body[j]);
+  if (!undo) {
+    if (cur.status !== "Script - for approval") throw new Error("Only scripts in \"Script - for approval\" can be approved for the client.");
+    if (String(cur.script || "").replace(/\r/g, "").trim() !== String(text || "").replace(/\r/g, "").trim()) throw new Error("The script in the sheet is different from the one you read. Reload and check it first.");
+  }
+  const sh = rcsaSheet();
+  sh.getRange(sh.getLastRow() + 1, 1, 1, RCSA_COLS.length).setNumberFormat("@")
+    .setValues([[key, String(row), portalTitle(cur).slice(0, 200), scriptHash(cur.script), new Date().toISOString(), undo ? "undo" : "approve"]]);
+  return { approved: !undo };
+}
+// for the panel: which scripts are approved by RCS, with the hash of the approved text
+function rcsApprovalList() { return Object.values(rcsApprovals("")); }

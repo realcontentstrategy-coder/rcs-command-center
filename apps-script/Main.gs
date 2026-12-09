@@ -70,7 +70,7 @@ function legacyData() {
 }
 // Admin area (roadmap step 2): payout now, contracts and finance later. Needs ADMIN_PASSWORD in the script
 // properties (set by Leo/Letícia) on top of the team password; the panel sends it only by POST, never in the URL.
-const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark", "finance", "finance_config", "people_admin", "person_save", "contracts_admin", "contract_save", "status_plan", "status_test", "status_apply", "cycle_invoice", "onb_link", "onb_link_get", "onb_answers_admin", "onb_question_save", "onb_questions_admin", "brand_admin", "bible_generate"];
+const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark", "finance", "finance_config", "people_admin", "person_save", "contracts_admin", "contract_save", "status_plan", "status_test", "status_apply", "cycle_invoice", "onb_link", "onb_link_get", "onb_answers_admin", "onb_question_save", "onb_questions_admin", "brand_admin", "bible_generate", "script_rcs_approve"];
 // the client's onboarding page: no team password, only the secret token of that client (Onboarding.gs)
 const PUBLIC_ACTIONS = ["form_get", "form_save", "portal_get", "portal_mark", "portal_review"];
 function adminCheck(apw) {
@@ -102,7 +102,8 @@ function handle(action, p, pw) {
       case "cycle_invoice": return { ok: true, cycle: markCycle(p.key, p.cycle, "invoice", p.date) };
       case "brand": return { ok: true, brand: brandProfile(p.key, false, p.refresh === "1" || p.refresh === true) };
       case "brand_admin": return { ok: true, brand: brandProfile(p.key, true, p.refresh === "1" || p.refresh === true) };
-      case "client_feedback": return { ok: true, feedback: feedbackRows("", 45) };
+      case "client_feedback": return { ok: true, feedback: feedbackRows("", 45), rcs: rcsApprovalList() };
+      case "script_rcs_approve": return { ok: true, ...scriptRcsApprove(p.key, p.row, p.title, p.text, !!p.undo) };
       case "script_history": return { ok: true, versions: scriptVersions(p.key, p.row, p.title) };
       case "script_log": return { ok: true, versions: scriptLog(p.key, p.row, p.title, p.text, p.prev) };
       case "bible": return { ok: true, ...bibleGet(p.key) };
