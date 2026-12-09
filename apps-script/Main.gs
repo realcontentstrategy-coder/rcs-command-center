@@ -93,7 +93,7 @@ function handle(action, p, pw) {
       case "people_admin": return { ok: true, people: listPeople(true) };
       case "person_save": return { ok: true, person: savePerson(p.person || {}) };
       case "status_plan": return { ok: true, plan: statusPlan(p.keys || []) };
-      case "status_test": return { ok: true, ...statusTest(p.client || "") };
+      case "status_test": return { ok: true, ...statusTest(p.client || "", !!p.noop) };
       case "status_apply": return { ok: true, result: statusApply(p.keys || [], p.confirm) };
       case "contracts_admin": return { ok: true, contracts: listContracts(true) };
       case "contract_save": return { ok: true, contract: saveContract(p.contract || {}) };
