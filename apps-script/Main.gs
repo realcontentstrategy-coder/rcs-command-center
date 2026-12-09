@@ -52,12 +52,13 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   // the old no-action address returned every client's rows without a password: closed on 2026-12-09
   if (!p.action) return json({ ok: false, code: "no_action", error: "Missing action." });
-  if (ADMIN_ACTIONS.indexOf(p.action) >= 0) return json({ ok: false, code: "post_only", error: "Admin actions only by POST." });
+  if (ADMIN_ACTIONS.indexOf(p.action) >= 0 || PUBLIC_ACTIONS.indexOf(p.action) >= 0) return json({ ok: false, code: "post_only", error: "Only by POST." });
   return json(handle(p.action, p, p.pw));
 }
 function doPost(e) {
   let body = {};
   try { body = JSON.parse(e.postData.contents || "{}"); } catch (err) { return json({ ok: false, error: "invalid body" }); }
+  if (PUBLIC_ACTIONS.indexOf(body.action) >= 0) return json(handlePublic(body.action, body));
   return json(handle(body.action, body, body.pw));
 }
 function json(obj) {
@@ -69,7 +70,9 @@ function legacyData() {
 }
 // Admin area (roadmap step 2): payout now, contracts and finance later. Needs ADMIN_PASSWORD in the script
 // properties (set by Leo/Letícia) on top of the team password; the panel sends it only by POST, never in the URL.
-const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark", "finance", "finance_config", "people_admin", "person_save", "contracts_admin", "contract_save", "status_plan", "status_test", "status_apply", "cycle_invoice"];
+const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark", "finance", "finance_config", "people_admin", "person_save", "contracts_admin", "contract_save", "status_plan", "status_test", "status_apply", "cycle_invoice", "onb_link", "onb_link_get", "onb_answers_admin", "onb_question_save", "onb_questions_admin"];
+// the client's onboarding page: no team password, only the secret token of that client (Onboarding.gs)
+const PUBLIC_ACTIONS = ["form_get", "form_save"];
 function adminCheck(apw) {
   const expected = PropertiesService.getScriptProperties().getProperty("ADMIN_PASSWORD");
   if (!expected) return { ok: false, code: "no_admin_password", error: "Set ADMIN_PASSWORD in the script properties." };
@@ -97,6 +100,14 @@ function handle(action, p, pw) {
       case "status_apply": return { ok: true, result: statusApply(p.keys || [], p.confirm) };
       case "cycle_report": return { ok: true, cycle: markCycle(p.key, p.cycle, "report", p.date) };
       case "cycle_invoice": return { ok: true, cycle: markCycle(p.key, p.cycle, "invoice", p.date) };
+      case "onb_overview": return { ok: true, onb: onbOverview() };
+      case "onb_answers": return { ok: true, ...onbAnswers(p.key, false) };
+      case "onb_check": return { ok: true, check: onbCheck(p.key, p.item, p.date, p.link, p.note) };
+      case "onb_answers_admin": return { ok: true, ...onbAnswers(p.key, true) };
+      case "onb_questions_admin": return { ok: true, questions: onbQuestions(true) };
+      case "onb_question_save": return { ok: true, question: onbQuestionSave(p.question || {}) };
+      case "onb_link": return { ok: true, ...onbLink(p.key, p.name, p.mode) };
+      case "onb_link_get": return { ok: true, link: onbLinkToken(p.key) };
       case "contracts_admin": return { ok: true, contracts: listContracts(true) };
       case "contract_save": return { ok: true, contract: saveContract(p.contract || {}) };
       case "tasks": return { ok: true, tasks: listTasks(), ai: latestAI() };

@@ -1,0 +1,30 @@
+/* client onboarding page (form.html) — the client's first space in the RCS platform */
+:root{--bg:#f6f5f2;--card:#fff;--fg:#1d1d1b;--fg2:#6b6a66;--line:#e4e2dc;--accent:#1d1d1b;--ok:#2f7d4f;--bad:#b42318;
+  font-family:'Inter',system-ui,-apple-system,sans-serif;color:var(--fg);background:var(--bg)}
+*{box-sizing:border-box}body{margin:0;font-size:16px;line-height:1.5}
+.f-wrap{max-width:760px;margin:0 auto;padding:0 20px}
+.f-top{position:sticky;top:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);z-index:5}
+.f-top .f-wrap{display:flex;justify-content:space-between;align-items:center;height:56px}
+.f-brand{font-weight:700;letter-spacing:.02em}.f-saved{font-size:14px;color:var(--fg2)}
+.f-loading,.f-error{padding:80px 0;text-align:center;color:var(--fg2)}.f-error{color:var(--bad)}
+.f-hero{padding:40px 0 16px}.f-hero h1{font-size:30px;line-height:1.2;margin:0 0 10px}.f-hero p{color:var(--fg2);margin:0 0 6px}
+.f-progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:18px 0 6px}.f-progress i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.f-count{font-size:14px;color:var(--fg2)}
+.f-nav{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 4px}
+.f-nav button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:4px 12px;cursor:pointer;color:var(--fg2)}
+.f-nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}.f-nav button.full:not(.on){color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,var(--line))}
+.f-sec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;margin:16px 0}
+.f-sec h2{font-size:20px;margin:0 0 4px}.f-sec .f-sub{color:var(--fg2);font-size:14px;margin:0 0 12px}
+.f-q{padding:16px 0;border-top:1px solid var(--line)}.f-q:first-of-type{border-top:0}
+.f-q label.f-l{display:block;font-weight:600;margin-bottom:8px}
+.f-q input[type=text],.f-q textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--fg)}
+.f-q textarea{min-height:96px;resize:vertical}
+.f-q input:focus,.f-q textarea:focus{outline:2px solid color-mix(in srgb,var(--accent) 30%,transparent);border-color:var(--accent)}
+.f-opts{display:flex;flex-wrap:wrap;gap:8px}
+.f-opts label{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;background:#fff}
+.f-opts input{accent-color:var(--accent)}
+.f-actions{display:flex;justify-content:space-between;gap:10px;margin:8px 0 60px}
+.f-btn{font:inherit;font-weight:600;border-radius:10px;padding:12px 20px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+.f-btn.ghost{background:transparent;color:var(--accent)}.f-btn:disabled{opacity:.5;cursor:default}
+.f-done{background:color-mix(in srgb,var(--ok) 10%,var(--card));border:1px solid color-mix(in srgb,var(--ok) 35%,var(--line));border-radius:14px;padding:20px 24px;margin:16px 0}
+@media (max-width:560px){.f-hero h1{font-size:24px}.f-sec{padding:18px}}

@@ -125,6 +125,17 @@
   const loadPeople = () => { try { const v = JSON.parse(localStorage.getItem(PEOPLE_KEY)); if (Array.isArray(v)) return v; } catch {}
     const p = (id, name, short, role, clients) => ({ id, name, short, role, clients, aliases: [], email: '', active: true, notes: '', updated: '' });
     return [p('p_leo','Leo','Leo','admin',[]), p('p_let','Letícia','Let','admin',['rcs']), p('p_mony','Mony','Mony','manager',['wewrapit','mbtax','dzap','pritcf']), p('p_flavia','Flávia','Flávia','manager',['lakehouse','miguel','onpod'])]; };
+  // fake onboarding (same shapes as Onboarding.gs): a few questions in three sections, one "admin only"
+  const ONB_KEY = 'rcs_mock_onb_v1';
+  const onbLoad = () => { try { const v = JSON.parse(localStorage.getItem(ONB_KEY)); if (v && v.questions) return v; } catch {}
+    const q = (id, section, order, text, type, options, admin) => ({ id, section, order, text, type, options: options || [], admin: !!admin, active: true });
+    return { questions: [q('q01','General Company Information',1,'Company name','short'), q('q02','General Company Information',2,'Main contact person','short'),
+      q('q10','General Company Information',3,'Does your business operate locally, nationally, or internationally?','single',['Locally','Nationally','Internationally']),
+      q('q16','Brand and Positioning',4,'How do you want your brand to be perceived?','multi',['Professional','Premium','Modern','Friendly']),
+      q('q17','Brand and Positioning',5,'How would you describe your ideal tone of voice?','long'),
+      q('q57','Marketing and Sales History',6,'(test) A question only admins see the answer to','long',[],true),
+      q('q61','Marketing and Sales History',7,'What does your current sales process look like?','long')], answers: {}, links: [], checks: {} }; };
+  const onbSave = o => localStorage.setItem(ONB_KEY, JSON.stringify(o));
   // fake cycle close dates (same shape as Ciclos.gs)
   const CYCLES_KEY = 'rcs_mock_cycles_v1';
   const loadCycles = () => { try { const v = JSON.parse(localStorage.getItem(CYCLES_KEY)); if (Array.isArray(v)) return v; } catch {} return []; };
@@ -194,9 +205,9 @@
   // answers go through JSON like the real server, so the panel never shares objects with the fake data
   async function handle(action, p) { const out = await handleRaw(action, p); return out && JSON.parse(JSON.stringify(out)); }
   async function handleRaw(action, p) {
-    if (!p.pw) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
+    if (!p.pw && !['form_get', 'form_save'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
-    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
+    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
       case 'admin_ping': await wait(150); return { ok: true, admin: true };
       case 'finance_config': await wait(150); return { ok: true, name: 'Finance (fake)' };
@@ -218,6 +229,34 @@
         let c = list.find(x => x.key === p.key && x.cycle === Number(p.cycle)); if (!c) { c = { key: p.key, cycle: Number(p.cycle), report: '', invoice: '' }; list.push(c); }
         c[step] = p.date || ''; c.updated = new Date().toISOString(); localStorage.setItem(CYCLES_KEY, JSON.stringify(list)); return { ok: true, cycle: c };
       }
+      // onboarding (same shapes as Onboarding.gs)
+      case 'onb_overview': { await wait(150); const o = onbLoad(), keys = {};
+        o.links.forEach(l => keys[l.key] = { key: l.key, name: l.name, link: { active: l.active, created: l.created, submitted: l.submitted, opened: l.opened } });
+        Object.entries(o.answers).forEach(([k, a]) => { (keys[k] = keys[k] || { key: k }).answered = Object.values(a).filter(Boolean).length; });
+        Object.entries(o.checks).forEach(([k, c]) => { (keys[k] = keys[k] || { key: k }).checks = c; });
+        return { ok: true, onb: { questions: o.questions.filter(q => q.active).length, clients: Object.values(keys) } }; }
+      case 'onb_answers': case 'onb_answers_admin': { await wait(150); const o = onbLoad(), adm = action === 'onb_answers_admin', a = o.answers[p.key] || {}, ans = {};
+        o.questions.forEach(q => { if (a[q.id] && (adm || !q.admin)) ans[q.id] = { answer: a[q.id], updated: '', by: 'client' }; });
+        return { ok: true, questions: o.questions.map(q => adm || !q.admin ? q : { ...q, hidden: true }), answers: ans }; }
+      case 'onb_check': { await wait(150); const o = onbLoad(); (o.checks[p.key] = o.checks[p.key] || {})[p.item] = { date: p.date || '', link: p.link || '', note: p.note || '' }; onbSave(o); return { ok: true, check: { item: p.item, ...o.checks[p.key][p.item] } }; }
+      case 'onb_questions_admin': await wait(150); return { ok: true, questions: onbLoad().questions };
+      case 'onb_question_save': { await wait(150); const o = onbLoad(), q = p.question || {}; if (!String(q.text || '').trim()) return { ok: false, error: 'Question text is required' };
+        const opts = (Array.isArray(q.options) ? q.options : String(q.options || '').split(/\n|\|/)).map(x => x.trim()).filter(Boolean);
+        const i = o.questions.findIndex(x => x.id === q.id), id = i >= 0 ? q.id : 'q' + Date.now().toString(36);
+        const nq = { id, section: q.section || '', order: Number(q.order) || (i >= 0 ? o.questions[i].order : o.questions.length + 1), text: q.text.trim(), type: q.type || 'long', options: opts, admin: !!q.admin, active: q.active !== false };
+        if (i >= 0) o.questions[i] = nq; else o.questions.push(nq); o.questions.sort((a, b) => a.order - b.order); onbSave(o); return { ok: true, question: nq }; }
+      case 'onb_link': { await wait(150); const o = onbLoad(); let l = o.links.find(x => x.key === p.key);
+        const tok = () => Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+        if (!l) { l = { key: p.key, name: p.name || p.key, token: tok(), active: true, created: new Date().toISOString(), submitted: '', opened: '' }; o.links.push(l); }
+        else { if (p.mode === 'new') { l.token = tok(); l.created = new Date().toISOString(); } l.active = p.mode !== 'off'; if (p.name) l.name = p.name; }
+        onbSave(o); return { ok: true, key: l.key, token: l.token, active: l.active }; }
+      case 'onb_link_get': { await wait(100); const l = onbLoad().links.find(x => x.key === p.key); return { ok: true, link: l ? { token: l.token, active: l.active } : null }; }
+      case 'form_get': case 'form_save': { await wait(300); const o = onbLoad(), l = o.links.find(x => x.token === p.t && x.active);
+        if (!l) return { ok: false, code: 'bad_link', error: "This link isn't valid anymore. Ask RCS for a new one." };
+        if (action === 'form_get') { if (!l.opened) { l.opened = new Date().toISOString(); onbSave(o); }
+          return { ok: true, name: l.name, submitted: l.submitted, questions: o.questions.filter(q => q.active).map(({ admin, active, ...q }) => q), answers: o.answers[l.key] || {} }; }
+        const a = o.answers[l.key] = o.answers[l.key] || {}; Object.entries(p.answers || {}).forEach(([k, v]) => a[k] = Array.isArray(v) ? v.join(' | ') : String(v ?? ''));
+        if (p.submit) l.submitted = new Date().toISOString(); onbSave(o); return { ok: true, saved: Object.keys(p.answers || {}).length, submitted: !!p.submit }; }
       case 'contracts_admin': await wait(150); return { ok: true, contracts: loadContracts() };
       case 'contract_save': {
         await wait(200); const q = p.contract || {}; if (!q.client) return { ok: false, error: 'Client is required' };

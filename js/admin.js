@@ -9,6 +9,7 @@ function setAdmin(on){
   if (!on && !$('payout-section').hidden) $('ed-mode').querySelector('[data-m="queue"]').click();
   if (!on) { if (typeof clearFinance === 'function') clearFinance(); if (typeof PP !== 'undefined') PP.list = null; if (typeof CT !== 'undefined') CT.list = null; if (['finance', 'people', 'contracts'].includes(document.querySelector('.nav-tab.active')?.dataset.view)) document.querySelector('.nav-tab[data-view="overview"]').click(); }
   if (on) fillViewAs();
+  if (typeof ONB !== 'undefined') { ONB.answers = null; ONB.mode = 'client'; if (document.querySelector('.nav-tab.active')?.dataset.view === 'onboarding') renderOnb(); }
 }
 async function unlockAdmin(e){
   e.preventDefault(); const v = $('admin-pw').value; if (!v) return;

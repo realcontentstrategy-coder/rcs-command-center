@@ -8,7 +8,7 @@
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/painel.css?v=35">
+<link rel="stylesheet" href="css/painel.css?v=36">
 </head>
 <body data-role="all">
 
@@ -23,6 +23,7 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
       <button class="nav-tab" data-view="tasks">Board</button>
       <button class="nav-tab" data-view="queue">Queue</button>
       <button class="nav-tab" data-view="editors">Editors</button>
+      <button class="nav-tab" data-view="onboarding">Onboarding</button>
       <button class="nav-tab admin-only" data-view="people">People</button>
       <button class="nav-tab admin-only" data-view="contracts">Contracts</button>
       <button class="nav-tab admin-only" data-view="finance">Finance</button>
@@ -120,6 +121,12 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
     <div id="queue-table"></div>
   </div>
 
+  <div class="view" id="view-onboarding">
+    <div class="section-head"><h2>Onboarding</h2><span class="muted" style="font-size:12px">Form link, checklist and answers of each client · answers to money questions only for admin</span>
+      <button class="btn-sm admin-only" id="onb-edit-q" type="button" style="margin-left:auto">Edit questions</button></div>
+    <div id="onb-body"></div>
+  </div>
+
   <div class="view" id="view-people">
     <div class="section-head"><h2>People</h2><span class="muted" style="font-size:12px">Admin only · roles, clients and the names used in the sheets</span>
       <button class="btn-sm btn-primary" id="people-add" type="button" style="margin-left:auto">Add person</button></div>
@@ -152,6 +159,22 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
+<div class="overlay" id="onbq-modal" hidden>
+  <form class="modal" id="onbq-form" style="width:min(560px,100%)" autocomplete="off">
+    <h3 id="oq-title" style="margin:0 0 10px">Question</h3>
+    <label class="cm-wide">Question<textarea class="inp" id="oq-text" rows="2" required></textarea></label>
+    <div class="tm-grid">
+      <label>Section<input class="inp" id="oq-section" list="oq-sections"><datalist id="oq-sections"></datalist></label>
+      <label>Type<select class="inp" id="oq-type"><option value="short">Short text</option><option value="long">Long text</option><option value="single">One choice</option><option value="multi">Several choices</option></select></label>
+      <label>Order <span class="faint">(number)</span><input class="inp" id="oq-order" type="number" step="0.1"></label>
+    </div>
+    <label class="cm-wide">Options <span class="faint">(choice questions; one per line)</span><textarea class="inp" id="oq-options" rows="3"></textarea></label>
+    <label class="chk"><input type="checkbox" id="oq-admin"> Admin only (the team doesn't see the answer: prices, revenue, money)</label>
+    <label class="chk"><input type="checkbox" id="oq-active"> Active (shows in the clients' form)</label>
+    <div class="muted" id="oq-msg" style="font-size:12px;min-height:16px"></div>
+    <div class="modal-actions"><button class="btn-sm" id="oq-cancel" type="button">Cancel</button><button class="btn-sm btn-primary" id="oq-save" type="submit">Save</button></div>
+  </form>
+</div>
 <div class="overlay" id="contract-modal" hidden>
   <form class="modal" id="contract-form" style="width:min(600px,100%)" autocomplete="off">
     <h3 id="contract-title" style="margin:0 0 10px">Contract</h3>
@@ -281,24 +304,25 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
-<script src="js/config.js?v=35"></script>
-<script src="js/api.js?v=35"></script>
-<script src="js/montagem.js?v=35"></script>
-<script src="js/ciclos.js?v=35"></script>
-<script src="js/visao-geral.js?v=35"></script>
-<script src="js/linha-do-tempo.js?v=35"></script>
-<script src="js/fila-editores.js?v=35"></script>
-<script src="js/aprovacoes.js?v=35"></script>
-<script src="js/atividades.js?v=35"></script>
-<script src="js/calendar.js?v=35"></script>
-<script src="js/cartao.js?v=35"></script>
-<script src="js/producao.js?v=35"></script>
-<script src="js/payout.js?v=35"></script>
-<script src="js/admin.js?v=35"></script>
-<script src="js/pessoas.js?v=35"></script>
-<script src="js/contratos.js?v=35"></script>
-<script src="js/financeiro.js?v=35"></script>
-<script src="js/ia.js?v=35"></script>
-<script src="js/app.js?v=35"></script>
+<script src="js/config.js?v=36"></script>
+<script src="js/api.js?v=36"></script>
+<script src="js/montagem.js?v=36"></script>
+<script src="js/ciclos.js?v=36"></script>
+<script src="js/visao-geral.js?v=36"></script>
+<script src="js/linha-do-tempo.js?v=36"></script>
+<script src="js/fila-editores.js?v=36"></script>
+<script src="js/aprovacoes.js?v=36"></script>
+<script src="js/atividades.js?v=36"></script>
+<script src="js/calendar.js?v=36"></script>
+<script src="js/cartao.js?v=36"></script>
+<script src="js/producao.js?v=36"></script>
+<script src="js/payout.js?v=36"></script>
+<script src="js/admin.js?v=36"></script>
+<script src="js/pessoas.js?v=36"></script>
+<script src="js/contratos.js?v=36"></script>
+<script src="js/onboarding.js?v=36"></script>
+<script src="js/financeiro.js?v=36"></script>
+<script src="js/ia.js?v=36"></script>
+<script src="js/app.js?v=36"></script>
 </body>
 </html>

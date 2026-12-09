@@ -22,7 +22,7 @@ if echo "$CHANGED" | grep -q '^apps-script/' || [ "$2" = "--deploy" ]; then
   clasp deploy -i "$DEPLOY_ID" -d "$MSG" | tail -1
 fi
 
-git add -A index.html css js apps-script scripts dev CLAUDE.md .clasp.json .githooks 2>/dev/null || true
+git add -A index.html form.html css js apps-script scripts dev CLAUDE.md .clasp.json .githooks 2>/dev/null || true
 git commit -q -m "$MSG
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
