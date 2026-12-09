@@ -69,7 +69,7 @@ function legacyData() {
 }
 // Admin area (roadmap step 2): payout now, contracts and finance later. Needs ADMIN_PASSWORD in the script
 // properties (set by Leo/Letícia) on top of the team password; the panel sends it only by POST, never in the URL.
-const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark"];
+const ADMIN_ACTIONS = ["admin_ping", "payout", "payout_mark", "finance", "finance_config"];
 function adminCheck(apw) {
   const expected = PropertiesService.getScriptProperties().getProperty("ADMIN_PASSWORD");
   if (!expected) return { ok: false, code: "no_admin_password", error: "Set ADMIN_PASSWORD in the script properties." };
@@ -87,6 +87,8 @@ function handle(action, p, pw) {
     switch (action) {
       case "ping": return { ok: true };
       case "admin_ping": return { ok: true, admin: true };
+      case "finance": return { ok: true, finance: financeData() };
+      case "finance_config": return { ok: true, ...financeConfig(p.sheetId) };
       case "data": return { ok: true, data: getDataV3(p.refresh === "1" || p.refresh === true), tasks: listTasks(), ai: latestAI() };
       case "tasks": return { ok: true, tasks: listTasks(), ai: latestAI() };
       case "task_add": return { ok: true, task: addTask(p.task || {}) };

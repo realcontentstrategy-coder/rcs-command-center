@@ -351,3 +351,22 @@ body[data-role=client] .nav-tab:not([data-view=tasks]),
 body[data-role=client] #board-mode,body[data-role=client] #prod-client,body[data-role=client] #prod-person,body[data-role=client] #task-status,
 body[data-role=editor] #btn-editor-back,body[data-role=editor] #f-editor{display:none}
 body[data-role=client] .prod-card{pointer-events:none;cursor:default}
+
+/* finance (admin only) */
+body:not([data-role=all]) .nav-tab[data-view=finance]{display:none}
+.fin-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:18px}
+.fin-kpi{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+.fin-kpi span{font-size:11px;color:var(--fg2);font-weight:600}.fin-kpi b{font-size:20px;font-variant-numeric:tabular-nums}.fin-kpi small{font-size:11px;color:var(--fg2)}
+.fin-h{font-size:13px;margin:16px 0 8px}.fin-h .faint{font-weight:400;font-size:11px}
+.fin-scroll{overflow-x:auto;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}
+.fin-table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+.fin-table th,.fin-table td{padding:6px 10px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+.fin-table tbody th{text-align:left;font-weight:500}
+.fin-table thead th{background:var(--bg3);font-weight:700;color:var(--fg2)}
+.fin-table .fin-rev th,.fin-table .fin-sum th,.fin-table .fin-rev td,.fin-table .fin-sum td{font-weight:700}
+.fin-table .fin-g th{padding-left:22px;color:var(--fg2)}
+.fin-table .fin-tot{background:var(--bg3);font-weight:700}
+.fin-list{border:1px solid var(--border);border-radius:8px;background:var(--bg2)}
+.fin-list tbody th{white-space:normal;max-width:280px}
+.fin-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+.fin-note{font-size:11px;margin-top:12px}

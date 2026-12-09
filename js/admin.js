@@ -7,6 +7,7 @@ function setAdmin(on){
   document.body.classList.toggle('is-admin', !!on);
   $('btn-admin').textContent = on ? 'Lock admin' : 'Admin';
   if (!on && !$('payout-section').hidden) $('ed-mode').querySelector('[data-m="queue"]').click();
+  if (!on) { if (typeof clearFinance === 'function') clearFinance(); if (document.querySelector('.nav-tab.active')?.dataset.view === 'finance') document.querySelector('.nav-tab[data-view="overview"]').click(); }
   if (on) fillViewAs();
 }
 async function unlockAdmin(e){

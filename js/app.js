@@ -29,6 +29,7 @@ $('nav-tabs').addEventListener('click', e => {
   $('view-' + b.dataset.view).classList.add('active'); b.classList.add('active'); closePop();
   document.querySelectorAll('#view-' + b.dataset.view + ' .tl').forEach(drawTimeline);
   if (b.dataset.view === 'calendar' && !CAL.data[CAL.key]) loadCalendar(false);
+  if (b.dataset.view === 'finance' && !FIN.data) loadFinance();
   if (b.dataset.view === 'tasks') { if (tMode === 'production') openBoard(); else if (prodFor.size) loadBoard(false, true); }
 });
 document.addEventListener('click', e => {

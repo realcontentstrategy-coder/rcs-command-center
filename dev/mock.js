@@ -178,9 +178,21 @@
   async function handleRaw(action, p) {
     if (!p.pw) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
-    if (['admin_ping', 'payout', 'payout_mark'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
+    if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
       case 'admin_ping': await wait(150); return { ok: true, admin: true };
+      case 'finance_config': await wait(150); return { ok: true, name: 'Finance (fake)' };
+      case 'finance': {
+        // fake entries, same shape as Financeiro.gs (random amounts, nothing real)
+        await wait(500); const rnd = rng(SEED + 99), rows = [], types = ['SM Manager','Video Editing','Gravação','Custo fixo','Contabilidade','Hiring','Lucro'];
+        const cl = ['@mbtax_solutions','onpod','lakehouse','theagentmiguel','wewrapit'];
+        for (let m = 4; m <= 12; m++) {
+          cl.forEach((c, i) => { if ((m + i) % 3) rows.push({ row: rows.length + 2, desc: '[test] Invoice ' + c + ' ' + m, due: `2026-${String(m).padStart(2,'0')}-05`, cls: 'Receita', type: 'Faturamento mensal', client: c, account: 'Wise PJ', value: 0, cur: 'CAD', cad: 800 + rnd() * 1500 | 0, obs: '', paid: m < 12 ? `2026-${String(m).padStart(2,'0')}-06` : '', status: m < 12 ? 'Pago' : 'Não pago', month: m, year: 2026 }); });
+          types.forEach((t, i) => rows.push({ row: rows.length + 2, desc: '[test] ' + t + ' ' + m, due: `2026-${String(m).padStart(2,'0')}-20`, cls: 'Despesa', type: t, client: i < 3 ? cl[(m + i) % 5] : '', account: 'Let PF CAN', value: 0, cur: 'CAD', cad: 50 + rnd() * 600 | 0, obs: '', paid: `2026-${String(m).padStart(2,'0')}-20`, status: 'Pago', month: m, year: 2026 }));
+        }
+        rows.push({ row: rows.length + 2, desc: '[test] Compensação', due: '', cls: '', type: 'Compensação', client: '', account: 'Balanço', value: 0, cur: 'BRL', cad: 300, obs: '', paid: '', status: '', month: null, year: null });
+        return { ok: true, finance: { at: new Date().toISOString(), url: 'https://docs.google.com/spreadsheets/', rows, missing: [] } };
+      }
       case 'ping': await wait(150); return { ok: true };
       case 'data': await wait(400); return { ok: true, data: data(), tasks: loadTasks(), ai: aiState };
       case 'tasks': await wait(150); return { ok: true, tasks: loadTasks(), ai: aiState };

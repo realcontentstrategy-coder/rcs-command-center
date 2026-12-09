@@ -6,7 +6,7 @@ const CAT_TO_STAGE = {ideia:'idea', roteiro:'script', a_gravar:'torecord', filma
   aguardando_cliente:'client', aprovado:'approved', agendado:'scheduled', postado:'posted', outros:'canceled'};
 
 // Admin actions carry the admin password (kept only for this browser tab) and always go by POST, never in the URL.
-const ADMIN_ACTIONS = ['admin_ping', 'payout', 'payout_mark'];
+const ADMIN_ACTIONS = ['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config'];
 let APW = sessionStorage.getItem('rcs_apw') || '';
 async function api(action, params = {}, post = false){
   let j;
