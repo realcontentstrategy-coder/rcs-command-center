@@ -96,7 +96,11 @@
       hasDelivered: ['lakehouse', 'miguel', 'onpod'].includes(c.key),
       rows: clientRows(c, rng(SEED * 1000 + i)), scripts: scripts(c, rng(SEED * 7000 + i)), error: null,
     }));
-    return { at: new Date().toISOString(), categories: CATEGORIES, statusMapUrl: 'https://example.com/mapa-de-status', clients };
+    // same shape as Espera.gs: {key: {row: {status, since, est}}}; fake "since" = 0 to 9 days ago
+    const waiting = {}, wr = rng(SEED * 31), day = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+    clients.forEach(c => c.rows.forEach(r => { const st = typeof statusEn === 'function' ? statusEn(r.statusRaw) : r.statusRaw;
+      if (['Edited', 'Approved - RCS', 'Change', 'Not approved - Re make'].includes(st)) (waiting[c.key] = waiting[c.key] || {})[r.row] = { status: st, since: day(Math.floor(wr() * 10)), est: wr() < .3 }; }));
+    return { at: new Date().toISOString(), categories: CATEGORIES, statusMapUrl: 'https://example.com/mapa-de-status', clients, waiting };
   }
 
   // atividades: ficam no localStorage deste navegador, separadas das reais

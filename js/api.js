@@ -46,7 +46,7 @@ function applyData(d){
     if (c.error) { STATE[s.key] = {state:'err', rows:[], error:c.error}; return; }
     s.gid = c.gid; s.sheetName = c.sheetName; s.hasDelivered = !!c.hasDelivered; s.usesDelivered = s.hasDelivered && (c.rows || []).some(r => r.delivered); s.scripts = c.scripts || null;
     const rows = c.rows.map(r => ({postingDate:r.date, deliveryDate:r.delivery, deliveredDate:r.delivered, status:r.statusRaw, cat:r.status, title:r.title, category:r.category, editor:r.editor,
-      raw:r.raw, rawLink:r.rawLink, editedLink:r.editedLink, igLink:r.igLink, _sheet:c.sheetName, _row:r.row}));
+      raw:r.raw, rawLink:r.rawLink, editedLink:r.editedLink, igLink:r.igLink, _sheet:c.sheetName, _row:r.row, _wait:(d.waiting?.[s.key] || {})[r.row] || null}));
     STATE[s.key] = {state:'ok', rows, tabs:[c.sheetName], storedAt: Date.parse(d.at)};
   });
 }

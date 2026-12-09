@@ -16,6 +16,7 @@ function buildAll(){
   ROWS = ALL.filter(r => r._date ? r._date >= sinceD : !isDone(r));
   buildSync(); buildAlerts(); buildLegends(); buildOverview(); buildTimelines(); buildFilters(); renderQueue(); buildEditors(); buildSourceList(); fillTaskSelects();
   if (openEditor) openEditorQueue(openEditor);
+  if (document.body.classList.contains('is-admin') && typeof fillViewAs === 'function') fillViewAs();   // editors appear as the sheets load
   const act = SOURCES.filter(shown);
   if (wantAI && act.length && act.every(s => STATE[s.key].state !== 'loading')) { wantAI = false; runAI(); }
 }

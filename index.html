@@ -8,7 +8,7 @@
 if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0\b/.test(location.search)) document.write('<script src="dev/mock.js"><\/script>');</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="css/painel.css?v=33">
+<link rel="stylesheet" href="css/painel.css?v=34">
 </head>
 <body data-role="all">
 
@@ -115,6 +115,8 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
       </select>
       <input type="search" class="filter-search" id="f-search" placeholder="Search…">
     </div>
+    <div id="approvals"></div>
+    <h2 style="font-size:15px;margin:18px 0 8px">Editing queue</h2>
     <div id="queue-table"></div>
   </div>
 
@@ -279,22 +281,23 @@ if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !/[?&]mock=0
   </div>
 </div>
 
-<script src="js/config.js?v=33"></script>
-<script src="js/api.js?v=33"></script>
-<script src="js/montagem.js?v=33"></script>
-<script src="js/visao-geral.js?v=33"></script>
-<script src="js/linha-do-tempo.js?v=33"></script>
-<script src="js/fila-editores.js?v=33"></script>
-<script src="js/atividades.js?v=33"></script>
-<script src="js/calendar.js?v=33"></script>
-<script src="js/cartao.js?v=33"></script>
-<script src="js/producao.js?v=33"></script>
-<script src="js/payout.js?v=33"></script>
-<script src="js/admin.js?v=33"></script>
-<script src="js/pessoas.js?v=33"></script>
-<script src="js/contratos.js?v=33"></script>
-<script src="js/financeiro.js?v=33"></script>
-<script src="js/ia.js?v=33"></script>
-<script src="js/app.js?v=33"></script>
+<script src="js/config.js?v=34"></script>
+<script src="js/api.js?v=34"></script>
+<script src="js/montagem.js?v=34"></script>
+<script src="js/visao-geral.js?v=34"></script>
+<script src="js/linha-do-tempo.js?v=34"></script>
+<script src="js/fila-editores.js?v=34"></script>
+<script src="js/aprovacoes.js?v=34"></script>
+<script src="js/atividades.js?v=34"></script>
+<script src="js/calendar.js?v=34"></script>
+<script src="js/cartao.js?v=34"></script>
+<script src="js/producao.js?v=34"></script>
+<script src="js/payout.js?v=34"></script>
+<script src="js/admin.js?v=34"></script>
+<script src="js/pessoas.js?v=34"></script>
+<script src="js/contratos.js?v=34"></script>
+<script src="js/financeiro.js?v=34"></script>
+<script src="js/ia.js?v=34"></script>
+<script src="js/app.js?v=34"></script>
 </body>
 </html>

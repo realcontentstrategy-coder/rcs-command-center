@@ -30,7 +30,7 @@ function getDataV3(refresh) {
     try { scripts = readScriptDocs(x.c.spreadsheetId); } catch (e) { scripts = { folder: null, docs: [], error: e.message }; }
     return { key: x.c.key, name: x.c.name, spreadsheetId: x.c.spreadsheetId, sheetName: x.r.sheetName, gid: x.r.gid, hasDelivered: !!x.r.hasDelivered, hiddenSkipped: x.r.hiddenSkipped || 0, rows: x.r.rows, scripts, error: null };
   });
-  const out = { at: new Date().toISOString(), categories: CATEGORIES, statusMapUrl: getMapSpreadsheet().getUrl(), clients };
+  const out = { at: new Date().toISOString(), categories: CATEGORIES, statusMapUrl: getMapSpreadsheet().getUrl(), clients, waiting: trackWaiting(clients) };
   const str = JSON.stringify(out);
   const size = 90000, n = Math.ceil(str.length / size), put = {};
   for (let i = 0; i < n; i++) put["v3_" + i] = str.slice(i * size, (i + 1) * size);

@@ -386,3 +386,16 @@ body:not([data-role=all]) .nav-tab[data-view=contracts]{display:none}
 .ctag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;vertical-align:1px}
 .ctag-ending{background:color-mix(in srgb,var(--orange,#f59e0b) 18%,var(--bg2));color:var(--fg)}
 .ctag-ended,.ctag-paused{background:var(--bg3);color:var(--fg2)}
+
+/* approvals queue (step 6) */
+.appr-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:6px}
+.appr-col{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;min-width:0}
+.appr-h{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0 6px;border-bottom:1px solid var(--border)}
+.appr-item{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+.appr-item:last-child{border-bottom:0}
+.appr-item.late .appr-days{background:color-mix(in srgb,var(--red) 15%,var(--bg2));color:var(--red)}
+.appr-days{font-weight:700;font-variant-numeric:tabular-nums;text-align:center;border-radius:6px;padding:2px 0;background:var(--bg3)}
+.appr-main{display:flex;flex-direction:column;min-width:0}
+.appr-main a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.appr-who{font-size:12px;color:var(--fg2);white-space:nowrap}
+.appr-empty{font-size:12px;padding:8px 0}

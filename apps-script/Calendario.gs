@@ -38,7 +38,8 @@ function statusEn(raw) {
     [/^aprovado - rcs/, "Approved - RCS"], [/^aprovado - a gravar/, "To record"], [/editado e aprovado/, "Approved"],
     [/^aprovado$/, "Approved"], [/roteiro - a aprovar|script\/post pronto/, "Script - for approval"],
     [/^precisa criar|^blog criado/, "Need to create script"], [/^ideia/, "Idea"],
-    [/editou|editado/, "Edited"], [/editar/, "To edit"], [/gravado/, "Recorded"]
+    [/editou|editado/, "Edited"], [/editar|em edicao/, "To edit"], [/gravado/, "Recorded"],
+    [/^ajuste/, "Change"], [/^a gravar/, "To record"], [/enviado ao cliente/, "Approved - RCS"], [/aprovado pelo cliente/, "Approved"]   // same as js/config.js
   ];
   const hit = rules.find(r => r[0].test(s)); return hit ? hit[1] : String(raw).trim();
 }

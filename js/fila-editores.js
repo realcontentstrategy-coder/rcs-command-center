@@ -19,6 +19,7 @@ function renderQueue(){
   else if (fs === 'no-editor') rows = rows.filter(noEditor);
   else if (fs === 'backlog') rows = rows.filter(r => !r._date);
   rows.sort(byDate);
+  if (typeof renderApprovals === 'function') renderApprovals();
   $('queue-table').innerHTML = rows.length ? fullTable(rows, true) : `<div class="empty-state">${ALL.length ? 'No content with these filters' : 'Loading the sheets…'}</div>`;
 }
 let openEditor = null;
