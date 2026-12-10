@@ -455,3 +455,21 @@ body[data-role=editor] .nav-tab[data-view=onboarding],body[data-role=client] .na
 .prod-fb.ok{color:var(--green,#11734b)}
 .se-rcs{font-size:13px;padding:8px 12px;border-radius:8px;background:var(--bg3);margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .cm-files{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;margin:8px 0}
+/* Finance v2: report views (tabs per client, flow, waterfall, month bars, contract) */
+.fin-tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);margin-bottom:16px;overflow-x:auto}
+.fin-tab{padding:9px 14px;font:600 13px inherit;font-family:inherit;border:0;background:none;cursor:pointer;color:var(--fg2);border-bottom:2px solid transparent;white-space:nowrap}
+.fin-tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.fin-tab i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.fin-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px 14px;margin-bottom:14px}
+.fin-card .fin-kpis{margin:10px 0 12px}.fin-card .fin-kpi{background:var(--bg)}
+.fin-ct{font-size:15px;font-weight:800;letter-spacing:-.3px}
+.fin-cs{font-size:12px;color:var(--fg2);margin:2px 0 10px}
+.fin-sk{overflow-x:auto;color:var(--fg)}
+.fin-svg{display:block}
+.fin-flow{opacity:.28;cursor:pointer;transition:opacity .15s}.fin-flow:hover{opacity:.55}
+.fin-halo{stroke:var(--bg2);stroke-width:4px;paint-order:stroke;stroke-linejoin:round}
+.fin-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--fg2);margin:4px 0 6px}
+.fin-legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.fin-kpi b.green{color:var(--green2)}.fin-kpi b.orange,.fin-table td.orange{color:var(--orange)}.fin-table td.green{color:var(--green2)}
+.fin-card .fin-scroll{margin-top:8px}
+.fin-tip{position:fixed;background:var(--fg);color:var(--bg);font-size:11.5px;font-weight:600;padding:6px 12px;border-radius:8px;white-space:nowrap;pointer-events:none;opacity:0;z-index:300;transition:opacity .1s}
