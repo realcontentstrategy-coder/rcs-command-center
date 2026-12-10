@@ -106,6 +106,8 @@ function handlePublic(action, p) {
   if (!link) return { ok: false, code: "bad_link", error: "This link isn't valid anymore. Ask RCS for a new one." };
   try {
     if (action === "portal_get") return { ok: true, ...portalGet(link) };
+    if (action === "upload_start") return { ok: true, ...uploadStart(link.key, p.row, p.title, p.file, "client", p.origin) };
+    if (action === "upload_done") return { ok: true, ...uploadDone(link.key, p.row, p.title, p.fileId, "client") };
     if (action === "portal_review") return { ok: true, ...portalReview(link, p.row, p.title, p.decision, p.comment) };
     if (action === "portal_mark") return { ok: true, ...portalMark(link, p.row, p.title, p.done !== false) };
     if (action === "form_get") {

@@ -45,6 +45,11 @@ function handleShooter(action, p) {
       });
       return { ok: true, name: s.person.short || s.person.name, clients };
     }
+    if (action === "shooter_upload_start" || action === "shooter_upload_done") {
+      if (keys.indexOf(p.key) < 0) return { ok: false, error: "This client isn't assigned to you." };
+      const who = s.person.short || s.person.name;
+      return { ok: true, ...(action === "shooter_upload_start" ? uploadStart(p.key, p.row, p.title, p.file, who, p.origin) : uploadDone(p.key, p.row, p.title, p.fileId, who)) };
+    }
     if (action === "shooter_mark") {
       if (keys.indexOf(p.key) < 0) return { ok: false, error: "This client isn't assigned to you." };
       return { ok: true, ...portalMark({ key: p.key }, p.row, p.title, p.done !== false) };

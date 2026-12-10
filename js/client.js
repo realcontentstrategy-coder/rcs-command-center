@@ -24,8 +24,9 @@ function render(){
     <h3>${esc(s.title)}</h3>${SHOOTER && C.clients.length > 1 ? `<p class="c-client">${esc(s.client)}</p>` : ''}
     <p class="c-meta">${s.posting ? 'Posting ' + day(s.posting) + ' · ' : ''}${s.script ? words(s.script) + ' words · about ' + dur(s.script) : 'No script yet'}</p>
     ${!done && s.script ? `<p class="c-prev">${esc(s.script)}</p>` : ''}
-    <div class="c-acts">${done ? `<span class="c-meta" style="margin:0">Marked as recorded</span><button class="f-btn ghost" type="button" data-undo="${s.row}" data-key="${esc(s.key || '')}">Undo</button>`
-      : `${s.script ? `<button class="f-btn" type="button" data-tp-open="${s.row}" data-key="${esc(s.key || '')}">Open teleprompter</button>` : ''}<button class="f-btn ghost" type="button" data-rec="${s.row}" data-key="${esc(s.key || '')}">${SHOOTER ? 'Recorded' : 'I recorded this'}</button>`}</div></article>`;
+    ${upHtml(s)}
+    <div class="c-acts">${done ? `<span class="c-meta" style="margin:0">Marked as recorded</span><label class="f-btn ghost c-up-btn">Upload files<input type="file" accept="video/*,audio/*,.mov,.mp4,.wav,.mp3,.m4a" multiple hidden data-up="${s.row}" data-key="${esc(s.key || '')}"></label><button class="f-btn ghost" type="button" data-undo="${s.row}" data-key="${esc(s.key || '')}">Undo</button>`
+      : `<label class="f-btn ghost c-up-btn">Upload files<input type="file" accept="video/*,audio/*,.mov,.mp4,.wav,.mp3,.m4a" multiple hidden data-up="${s.row}" data-key="${esc(s.key || '')}"></label>${s.script ? `<button class="f-btn" type="button" data-tp-open="${s.row}" data-key="${esc(s.key || '')}">Open teleprompter</button>` : ''}<button class="f-btn ghost" type="button" data-rec="${s.row}" data-key="${esc(s.key || '')}">${SHOOTER ? 'Recorded' : 'I recorded this'}</button>`}</div></article>`;
   const ap = s => `<article class="c-card c-ap" data-ap="${s.row}">
     <h3>${esc(s.title)}</h3>
     <p class="c-meta">${s.posting ? 'Posting ' + day(s.posting) + ' · ' : ''}${words(s.script)} words · about ${dur(s.script)}</p>
@@ -143,3 +144,34 @@ async function review(row, decision, comment){
   } catch (e) { toast(e.message || "Couldn't save."); load(); }
 }
 load();
+
+// ── upload of the recorded video or audio (js/upload.js) ──
+const UPS = {};   // "key:row" -> [{name, pct, error}]
+function upHtml(s){
+  const k = (s.key || '') + ':' + s.row, live = UPS[k] || [], done = s.files || [];
+  if (!live.length && !done.length) return '';
+  return `<ul class="c-files">${done.map(f => `<li>✓ ${esc(f.name)} <span class="c-meta">${esc(f.by || '')}</span></li>`).join('')}
+    ${live.map(u => `<li class="${u.error ? 'bad' : ''}">${esc(u.name)} · ${u.error ? esc(u.error) : u.pct >= 1 ? 'saving…' : Math.round(u.pct * 100) + '%'}${u.error ? '' : `<span class="c-bar"><i style="width:${Math.round(u.pct * 100)}%"></i></span>`}</li>`).join('')}</ul>`;
+}
+document.addEventListener('change', async e => {
+  const inp = e.target.closest('input[data-up]'); if (!inp || !inp.files.length) return;
+  const row = Number(inp.dataset.up), key = inp.dataset.key || '', s = [...C.scripts, ...C.recent].find(x => x.row === row && (!key || x.key === key)); if (!s) return;
+  const k = key + ':' + row, files = [...inp.files]; inp.value = '';
+  UPS[k] = (UPS[k] || []).concat(files.map(f => ({name: f.name, pct: 0})));
+  render();
+  for (const f of files) {
+    const u = UPS[k].find(x => x.name === f.name && !x.done && !x.error); let t = 0;
+    const paint = () => { const now = Date.now(); if (now - t > 400) { t = now; render(); } };
+    try {
+      const base = {row, title: s.title, key: s.key, origin: location.origin};
+      const res = await uploadFile(f,
+        async file => { const j = await call(SHOOTER ? 'shooter_upload_start' : 'upload_start', {...base, file}); if (!j.ok) throw new Error(j.error); return j; },
+        async fileId => { const j = await call(SHOOTER ? 'shooter_upload_done' : 'upload_done', {...base, fileId}); if (!j.ok) throw new Error(j.error); return j; },
+        p => { u.pct = p; paint(); });
+      u.done = true; s.files = (s.files || []).concat([{name: res.file.name, by: res.file.by, at: res.file.at}]);
+      UPS[k] = UPS[k].filter(x => x !== u); toast('Uploaded: ' + f.name);
+    } catch (err) { u.error = err.message || 'Upload failed'; }
+    render();
+  }
+});
+window.addEventListener('beforeunload', e => { if (Object.values(UPS).some(l => l.some(u => !u.done && !u.error))) e.preventDefault(); });

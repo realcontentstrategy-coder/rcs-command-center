@@ -125,6 +125,21 @@
   const loadPeople = () => { try { const v = JSON.parse(localStorage.getItem(PEOPLE_KEY)); if (Array.isArray(v)) return v; } catch {}
     const p = (id, name, short, role, clients) => ({ id, name, short, role, clients, aliases: [], email: '', active: true, notes: '', updated: '' });
     return [p('p_leo','Leo','Leo','admin',[]), p('p_let','Letícia','Let','admin',['rcs']), p('p_mony','Mony','Mony','manager',['wewrapit','mbtax','dzap','pritcf']), p('p_flavia','Flávia','Flávia','manager',['lakehouse','miguel','onpod'])]; };
+  // the upload goes to Drive with XMLHttpRequest: in test mode, "mock-upload://" addresses answer like Drive does
+  const RealXHR = window.XMLHttpRequest;
+  window.XMLHttpRequest = function () {
+    const x = new RealXHR(); let fake = false, total = 0;
+    const open = x.open.bind(x), send = x.send.bind(x), setH = x.setRequestHeader.bind(x);
+    const ret = { upload: {}, status: 0, responseText: '' };
+    ret.open = (m, url) => { fake = String(url).startsWith('mock-upload://'); if (!fake) open(m, url); };
+    ret.setRequestHeader = (k, v) => { if (fake) { const m = /\/(\d+)$/.exec(v); if (k === 'Content-Range' && m) total = { range: v, size: +m[1] }; } else setH(k, v); };
+    ret.send = body => {
+      if (!fake) { x.upload.onprogress = e => ret.upload.onprogress && ret.upload.onprogress(e); x.onload = () => { ret.status = x.status; ret.responseText = x.responseText; ret.onload && ret.onload(); }; x.onerror = () => ret.onerror && ret.onerror(); send(body); return; }
+      setTimeout(() => { ret.upload.onprogress && ret.upload.onprogress({ loaded: body.size }); const end = +/-(\d+)\//.exec(total.range)[1];
+        ret.status = end + 1 >= total.size ? 200 : 308; ret.responseText = ret.status === 200 ? JSON.stringify({ id: 'mockfile' + Date.now() }) : ''; ret.onload && ret.onload(); }, 120);
+    };
+    return ret;
+  };
   // fake onboarding (same shapes as Onboarding.gs): a few questions in three sections, one "admin only"
   const ONB_KEY = 'rcs_mock_onb_v1';
   const onbLoad = () => { try { const v = JSON.parse(localStorage.getItem(ONB_KEY)); if (v && v.questions) return v; } catch {}
@@ -205,7 +220,7 @@
   // answers go through JSON like the real server, so the panel never shares objects with the fake data
   async function handle(action, p) { const out = await handleRaw(action, p); return out && JSON.parse(JSON.stringify(out)); }
   async function handleRaw(action, p) {
-    if (!p.pw && !['form_get', 'form_save', 'portal_get', 'portal_mark', 'portal_review', 'shooter_get', 'shooter_mark'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
+    if (!p.pw && !['form_get', 'form_save', 'portal_get', 'portal_mark', 'portal_review', 'shooter_get', 'shooter_mark', 'upload_start', 'upload_done', 'shooter_upload_start', 'shooter_upload_done'].includes(action)) return { ok: false, code: 'no_password', error: 'Sem senha (modo de teste).' };
     if (p.pw === 'errada') return { ok: false, code: 'bad_password', error: 'Wrong password.' };
     if (['admin_ping', 'payout', 'payout_mark', 'finance', 'finance_config', 'people_admin', 'person_save', 'contracts_admin', 'contract_save', 'cycle_invoice', 'onb_link', 'onb_link_get', 'onb_answers_admin', 'onb_question_save', 'onb_questions_admin', 'brand_admin', 'bible_generate', 'script_rcs_approve', 'shooter_link', 'shooter_link_get', 'shooter_links'].includes(action) && p.apw !== 'admin') return { ok: false, code: 'admin_required', error: 'Admin password required (test mode: admin).' };
     switch (action) {
@@ -259,6 +274,14 @@
           c('edvid','Editing','Video editing guide (_edvid)','missing'), ...(adm ? [c('contract','Confidential','Signed contract','ok',1,{admin:true})] : [])];
         return { ok: true, brand: { at: new Date().toISOString(), folder: { name: '09 - Test client (12/M)', url: u }, checks, tops: [],
           naming: [{ now: 'Videos (by month)', template: 'Videos & Content' }], files: [{ path: 'Brand Assets', name: 'LOGO_test.png', url: u, type: 'image/png', updated: '2026-10-01' }] } }; }
+      // uploads: start/done/files are simulated; the fake "mock-upload://" address is answered by the XHR stub below
+      case 'upload_start': case 'shooter_upload_start': case 'upload_start_team': await wait(200);
+        if (!/^(video|audio)\//.test(p.file?.type || '')) return { ok: false, error: 'Only video or audio files.' };
+        return { ok: true, upload: 'mock-upload://' + Date.now(), name: (p.title || 'video').split('_')[0] + '_test.' + (p.file.name.split('.').pop()) };
+      case 'upload_done': case 'shooter_upload_done': case 'upload_done_team': { await wait(200); const o = onbLoad(); o.files = o.files || [];
+        const f = { key: p.key || 'onpod', row: p.row, title: p.title, id: p.fileId, name: 'S' + p.row + '_test_' + (o.files.length + 1) + '.mp4', url: 'https://drive.google.com/file/d/test', mime: 'video/mp4', size: 12345678, by: action === 'upload_done' ? 'client' : action === 'upload_done_team' ? (p.who || 'team') : 'Test shooter', at: new Date().toISOString() };
+        o.files.push(f); onbSave(o); return { ok: true, file: f }; }
+      case 'files': await wait(150); return { ok: true, files: (onbLoad().files || []).filter(f => !p.key || f.key === p.key) };
       case 'shooter_links': await wait(100); return { ok: true, links: (onbLoad().slinks || []).map(({ token, ...l }) => l) };
       case 'shooter_link_get': { const l = (onbLoad().slinks || []).find(x => x.person === p.person); return { ok: true, link: l ? { token: l.token, active: l.active } : null }; }
       case 'shooter_link': { await wait(150); const o = onbLoad(); o.slinks = o.slinks || []; let l = o.slinks.find(x => x.person === p.person);

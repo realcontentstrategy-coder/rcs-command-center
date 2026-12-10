@@ -40,6 +40,7 @@ function openContent(key, row){
   $('cm-sheet').href = `https://docs.google.com/spreadsheets/d/${src.id}/edit#gid=${d.gid}&range=A${row}`;
   $('cm-msg').textContent = ''; $('cm-msg').className = 'muted';
   $('content-modal').hidden = false;
+  cmFiles();
 }
 function closeContent(){ $('content-modal').hidden = true; CM = null; }
 function cmMsg(t, bad){ $('cm-msg').textContent = t; $('cm-msg').className = bad ? 'red' : 'muted'; }
@@ -98,4 +99,28 @@ $('content-modal').addEventListener('click', e => { if (e.target.id === 'content
 $('cm-rowtools').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const [action, arg] = b.dataset.act.split(':'); cmRowAction(action, action === 'cal_move' ? Number(arg) : arg);
+});
+
+// ── recorded files of this content (uploads by the client, a shooter or the team: apps-script/Upload.gs) ──
+const FILES = {};   // key -> list
+async function cmFiles(refresh){
+  if (!CM) return; const {key, row} = CM, box = $('cm-files');
+  if (!FILES[key] || refresh) { box.innerHTML = '<span class="faint">Files…</span>'; try { FILES[key] = (await api('files', {key})).files; } catch { FILES[key] = []; } }
+  if (!CM || CM.key !== key || CM.row !== row) return;
+  const list = FILES[key].filter(f => f.row === row);
+  box.innerHTML = `<b>Recorded files</b> ${list.map(f => `<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener" class="chip-s">${esc(f.name)}</a> <span class="faint">${esc(f.by)} · ${fmtSize(f.size)}</span>`).join(' ') || '<span class="faint">none yet</span>'}
+    <label class="btn-sm" style="cursor:pointer">Upload<input type="file" id="cm-up" accept="video/*,audio/*,.mov,.mp4,.wav,.mp3,.m4a" multiple hidden></label><span class="faint" id="cm-up-msg"></span>`;
+}
+$('cm-files').addEventListener('change', async e => {
+  if (e.target.id !== 'cm-up' || !CM) return; const r = cmRow(); if (!r) return;
+  const {key, row} = CM, title = r.v.type || r.v.category || '', files = [...e.target.files], who = VIEW.who || 'team';
+  for (const f of files) {
+    const msg = t => { const m = $('cm-up-msg'); if (m) m.textContent = t; };
+    try {
+      const base = {key, row, title, origin: location.origin, who};
+      await uploadFile(f, file => api('upload_start_team', {...base, file}, true), fileId => api('upload_done_team', {...base, fileId}, true), p => msg(`${f.name}: ${Math.round(p * 100)}%`));
+      msg(`${f.name}: uploaded`);
+    } catch (err) { msg(`${f.name}: ${err.message || err.code}`); return; }
+  }
+  cmFiles(true);
 });

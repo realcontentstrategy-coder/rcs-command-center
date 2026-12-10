@@ -14,7 +14,9 @@ const portalTitle = v => String(v.type || v.category || "").trim();
 function portalGet(link) {
   if (!CLIENTS.some(c => c.key === link.key)) return { name: link.name, scripts: [], recent: [], noSheet: true };
   const cal = readCalendar(link.key, false);
-  const item = r => ({ row: r.row, title: portalTitle(r.v) || "Video", script: String(r.v.script || ""), posting: r.v.posting || "" });
+  let files = []; try { files = upFiles(link.key); } catch (e) {}
+  const item = r => ({ row: r.row, title: portalTitle(r.v) || "Video", script: String(r.v.script || ""), posting: r.v.posting || "",
+    files: files.filter(f => f.row === r.row).map(f => ({ name: f.name, at: f.at, by: f.by })) });
   const scripts = cal.rows.filter(r => r.v.status === "To record").map(item)
     .sort((a, b) => (a.posting || "9") .localeCompare(b.posting || "9") || a.row - b.row);
   // marked by the client in the last 2 days and still Recorded: can be undone

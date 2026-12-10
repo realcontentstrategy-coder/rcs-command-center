@@ -454,3 +454,4 @@ body[data-role=editor] .nav-tab[data-view=onboarding],body[data-role=client] .na
 .se-fb-i.changes{background:color-mix(in srgb,var(--orange,#bc4c00) 10%,var(--bg2))}.se-fb-i div{white-space:pre-line;margin-top:2px}
 .prod-fb.ok{color:var(--green,#11734b)}
 .se-rcs{font-size:13px;padding:8px 12px;border-radius:8px;background:var(--bg3);margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cm-files{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;margin:8px 0}
